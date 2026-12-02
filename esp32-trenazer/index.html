@@ -1,0 +1,1873 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP32 trenažér TPAR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool: calm, exact, like a lab datasheet
+   IDEA the student's lab bench: ESP32 DevKitC on a breadboard with power rails, a parts tray and the Thonny shell
+   PICTURE the live breadboard itself: board, rails, parts, wires; LEDs glow and the OLED draws when simulated
+   COLOUR ice #dff1f7 ground, ink #06222e, hot pink #ff2e7e for the active pin and wire; night #06222e
+   TYPE Space Grotesk for titles, Inter for text, JetBrains Mono for code and pins
+   LAYOUT laptop: bench left (fluid) + task/check/sim column right; phone: task, parts tray, bench, actions, results */
+:root{color-scheme:light;--bg:#dff1f7;--ink:#06222e;--muted:#3d5f6d;--panel:#fff;--line:#b5d5e0;--bench:#f9fdfe;--hole:#d3e5eb;--code:#f1f8fa;--accent:#ff2e7e;--ok:#11743f;--err:#c41f37;--warn:#9a5a00;--gndw:#1d2327;--soft:#eef7fa}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#06222e;--ink:#e3f2f7;--muted:#9dbfcb;--panel:#0b3140;--line:#22566a;--bench:#0a2733;--hole:#174354;--code:#062530;--ok:#45d48a;--err:#ff7083;--warn:#ffb547;--gndw:#a9b9c1;--soft:#0e3a4a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#06222e;--ink:#e3f2f7;--muted:#9dbfcb;--panel:#0b3140;--line:#22566a;--bench:#0a2733;--hole:#174354;--code:#062530;--ok:#45d48a;--err:#ff7083;--warn:#ffb547;--gndw:#a9b9c1;--soft:#0e3a4a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+button{font:inherit;color:inherit}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+.wrap{max-width:1480px;margin:0 auto;padding:0 max(16px,2vw)}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;padding-top:18px;padding-bottom:10px}
+header.top h1{font-size:clamp(28px,3.4vw,40px)}
+header.top p{margin:4px 0 0;color:var(--muted);font-size:15px}
+.tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:9px 14px;border-radius:9px;cursor:pointer;font-weight:600;font-size:15px;min-height:40px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tasks{display:flex;gap:6px;overflow-x:auto;padding:6px 0 12px;scrollbar-width:thin}
+.chip{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 12px;cursor:pointer;min-height:44px;text-align:left;line-height:1.15}
+.chip b{display:block;font-family:"Space Grotesk",sans-serif;font-size:15px}
+.chip span{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.chip i{font-style:normal;color:var(--accent);font-size:12px;margin-left:4px}
+.chip[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.tab[hidden]{display:none}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:16px;align-items:start;padding-bottom:40px}
+@media(max-width:1080px){.lab{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.side{display:grid;gap:12px}
+@media(min-width:1081px){.side{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto;padding-right:2px}}
+.task h2{font-size:24px;margin-bottom:6px}
+.task .sk{margin:0 0 8px;font-weight:600}
+.task .ru{margin:0;color:var(--muted);font-size:15px}
+.need{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.need span{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--soft)}
+details{margin-top:10px}
+details.thonny{margin-top:6px}
+summary{cursor:pointer;font-weight:600;font-size:14px;min-height:28px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13px}
+.scroll{overflow-x:auto}
+.benchcol{display:grid;gap:8px}
+.palette{display:flex;flex-wrap:wrap;gap:6px}
+.palette button,.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;min-height:44px;cursor:pointer;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:7px}
+.palette button svg{width:22px;height:22px;flex:none}
+.btn:hover,.palette button:hover{border-color:var(--ink)}
+.btn:focus-visible,.palette button:focus-visible,.chip:focus-visible,.tabs button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.sm{min-height:36px;padding:5px 10px;font-size:13px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.selbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:48px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:14px}
+.selbar .msg{flex:1 1 220px}
+.selbar .msg b{font-family:"JetBrains Mono",monospace;font-size:13.5px}
+.bench{position:relative;background:var(--bench);border:1px solid var(--line);border-radius:14px;overflow:auto;max-height:calc(100vh - 24px);touch-action:pan-x pan-y}
+.bench svg{display:block;user-select:none;-webkit-user-select:none}
+.benchfoot{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.benchfoot .sp{flex:1}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions .btn{justify-content:center}
+.toggle{display:inline-flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;min-height:36px}
+.toggle input{width:18px;height:18px;accent-color:var(--accent)}
+#results h3,#simpanel h3{font-size:20px;margin-bottom:6px}
+.sum{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sum .big{font-family:"Space Grotesk",sans-serif;font-size:26px;font-weight:700;line-height:1}
+.sum.good .big{color:var(--ok)}.sum.bad .big{color:var(--err)}
+ul.res{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.res li{border:1px solid var(--line);border-left:5px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;background:var(--soft)}
+ul.res li.err{border-left-color:var(--err)}ul.res li.warn{border-left-color:var(--warn)}ul.res li.ok{border-left-color:var(--ok)}ul.res li.info{border-left-color:var(--muted)}
+ul.res li b{display:block;font-size:14.5px}
+ul.res li p{margin:3px 0 0;font-size:14px;color:var(--ink)}
+ul.res li .lv{font-size:12px;font-weight:700;text-transform:none}
+li.err .lv{color:var(--err)}li.warn .lv{color:var(--warn)}li.ok .lv{color:var(--ok)}li.info .lv{color:var(--muted)}
+ul.res li .btn{margin-top:6px}
+.muted{color:var(--muted)}
+.small{font-size:13.5px}
+.stale{font-size:13px;color:var(--warn);margin:0 0 8px}
+.readout{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;margin:6px 0 10px}
+.readout .v{font-family:"Space Grotesk",sans-serif;font-size:30px;font-weight:700;white-space:nowrap}
+.readout .l{font-size:13px;color:var(--muted)}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.pill.on{background:#ff3b3b;color:#fff;border-color:#ff3b3b}
+.pill.blink{animation:bl .5s steps(2) infinite}
+@keyframes bl{50%{background:var(--soft);color:var(--ink)}}
+@media(prefers-reduced-motion:reduce){.pill.blink{animation:none}}
+.ctl{display:grid;gap:10px;margin:8px 0}
+.ctl label{display:grid;gap:2px;font-size:14px}
+.ctl .row{display:flex;justify-content:space-between;gap:8px}
+input[type=range]{width:100%;accent-color:var(--accent);height:30px}
+.holdbtns{display:flex;flex-wrap:wrap;gap:8px}
+.hold{min-height:52px;min-width:120px;border-radius:12px;border:2px solid var(--ink);background:var(--panel);font-weight:700;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.hold.down{background:var(--accent);border-color:var(--accent);color:#fff}
+.oledbox{background:#05080a;border-radius:10px;padding:10px;border:6px solid #1d3c6e}
+.oledbox canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.scopebox{background:#0b1a12;border-radius:10px;padding:6px;border:6px solid #3a3f47}
+.scopebox canvas{display:block;width:100%;height:120px}
+pre.con{background:#0d1117;color:#d7e3ea;border-radius:10px;padding:10px;font-size:12.5px;line-height:1.45;height:150px;overflow:auto;margin:6px 0 0;white-space:pre-wrap}
+pre.con .e{color:#ff8f9c}pre.con .s{color:#7fd6a6}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;max-width:min(92vw,520px);box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.toast[hidden]{display:none}
+.exam{border:2px solid var(--accent)}
+.timer{font-family:"Space Grotesk",sans-serif;font-size:34px;font-weight:700}
+/* code tab */
+.codegrid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start;padding-bottom:40px}
+@media(max-width:1000px){.codegrid{grid-template-columns:minmax(0,1fr)}}
+.seg{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.seg button{border:1px solid var(--line);background:var(--panel);padding:8px 12px;border-radius:9px;font-weight:600;cursor:pointer;min-height:42px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.code{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;background:var(--code);border:1px solid var(--line);border-radius:12px;padding:12px 0;overflow-x:auto;font-size:13.5px;line-height:1.6}
+.code .ln{display:flex;white-space:pre;padding:0 14px 0 0;min-height:21px}
+.code .ln .n{flex:none;width:3.2em;text-align:right;padding-right:12px;color:var(--muted);user-select:none}
+.code.pick .ln{cursor:pointer}
+.code.pick .ln:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.code .ln.bad{background:color-mix(in srgb,var(--err) 22%,transparent)}
+.code .ln.good{background:color-mix(in srgb,var(--ok) 22%,transparent)}
+.code .ln.miss{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(4px)}75%{transform:translateX(-4px)}}
+.code select{font:inherit;font-size:13px;border:1.5px solid var(--accent);border-radius:6px;background:var(--panel);color:var(--ink);padding:0 2px;max-width:220px}
+.code select.r{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 15%,var(--panel))}
+.code select.w{border-color:var(--err);background:color-mix(in srgb,var(--err) 15%,var(--panel))}
+.cm{color:var(--muted)}.kw{color:#d6336c}.st{color:#2b8a3e}
+:root[data-theme=dark] .st{color:#7fd6a6}:root[data-theme=dark] .kw{color:#ff8fb8}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .st{color:#7fd6a6}:root:not([data-theme=light]) .kw{color:#ff8fb8}}
+ol.why{margin:8px 0 0;padding-left:20px;display:grid;gap:6px;font-size:14.5px}
+ol.why li.r::marker{color:var(--ok)}ol.why li.w::marker{color:var(--err)}
+/* quiz */
+.quiz{max-width:760px;margin:0 auto;padding-bottom:40px}
+.q h2{font-size:clamp(20px,2.6vw,26px);margin:6px 0 14px;line-height:1.2}
+.opts{display:grid;gap:8px}
+.opts button{text-align:left;border:1.5px solid var(--line);background:var(--panel);padding:12px 14px;border-radius:12px;cursor:pointer;min-height:50px;font-size:15.5px}
+.opts button:hover{border-color:var(--ink)}
+.opts button.r{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--panel))}
+.opts button.w{border-color:var(--err);background:color-mix(in srgb,var(--err) 16%,var(--panel))}
+.expl{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--soft);border:1px solid var(--line);font-size:15px}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:var(--accent)}
+.sheet{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px;padding-bottom:40px}
+.sheet h3{font-size:19px;margin-bottom:8px}
+.sheet td:first-child{white-space:nowrap;font-weight:600}
+@media(max-width:600px){table{font-size:13px}th,td{padding:5px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;display:flex;gap:10px}.stack td::before{content:attr(data-l);flex:0 0 6.5em;color:var(--muted);font-size:12px}.actions{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){header.top{padding-top:12px}header.top p{font-size:14px}.tabs{flex-wrap:nowrap;overflow-x:auto;width:100%}.tabs button{flex:none;padding:8px 11px;font-size:14px}.palette{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.palette button{flex:none}.chip{padding:6px 10px}}
+.mbar{display:none}
+@media(max-width:1080px){.mbar{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:40;padding:8px max(12px,env(safe-area-inset-left,0px)) calc(8px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}.mbar .btn{justify-content:center}body.inlab{padding-bottom:76px}.toast{bottom:84px}}
+.thonny{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:6px 0 4px}
+.thonny[open]{display:grid;gap:8px}
+.thonny summary{font-size:13.5px;font-weight:600;margin:0}
+.nousb{border:2px solid var(--err);border-radius:12px;padding:10px 12px;margin:6px 0;font-size:14px;background:color-mix(in srgb,var(--err) 10%,var(--panel))}
+.thonny label{display:grid;gap:3px;font-size:13.5px}
+.thonny select{font:inherit;font-size:16px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:4px 8px}
+.thonny .btn{justify-self:start}
+.thonny label.toggle{display:inline-flex;align-items:center;gap:8px}
+/* schemy tab: dark drawing sheets like the textbook */
+.schwrap{max-width:1000px;padding-bottom:40px}
+.schsheet{overflow-x:auto;background:#10161c;border:1px solid #25313a;border-radius:10px}
+.schsheet svg{display:block;width:100%;min-width:680px;height:auto}
+.schsheet svg text{font-family:Arial,Helvetica,"Liberation Sans",sans-serif;fill:#e6edf3}
+.sconn{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:14.5px;align-items:center}
+.sconn>span{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.ctag{display:inline-block;font:700 12.5px/1 "JetBrains Mono",monospace;color:#fff;border-radius:6px;padding:5px 8px}
+.ctag.g{background:#3b4650}.ctag.v{background:#e5484d}.ctag.p{background:#2f74f0}
+/* svg */
+#ws text{font-family:"JetBrains Mono",ui-monospace,monospace}
+#ws .plab{font-size:11px;fill:#e9edf1;text-anchor:middle}
+#ws .plab.bad{fill:#7c838b}
+#ws .clab{font-size:12px;fill:var(--ink);font-family:Inter,sans-serif;font-weight:600}
+#ws .tlab{font-size:9.5px;fill:var(--muted)}
+#ws .hit{fill:transparent;cursor:crosshair}
+#ws .dot{fill:#b6c3c9;stroke:#55636b;stroke-width:1}
+#ws [data-term]:hover .dot{fill:var(--accent);stroke:var(--accent)}
+#ws [data-term].pend .dot{fill:var(--accent);stroke:#fff;stroke-width:2}
+#ws [data-term].pend .ring{display:block}
+#ws .ring{display:none;fill:none;stroke:var(--accent);stroke-width:3}
+#ws [data-term].used .dot{fill:#5d6b72}
+#ws [data-comp]{cursor:grab;touch-action:none}
+#ws .wire{fill:none;stroke-width:4;stroke-linecap:round;cursor:pointer}
+#ws .wire.sel{stroke-width:7;stroke-dasharray:10 6}
+#ws .whit{fill:none;stroke:transparent;stroke-width:16;cursor:pointer}
+#ws .selbox{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 5}
+#ws .flash{animation:fl .4s 5 alternate}
+@keyframes fl{to{opacity:.15}}
+#ws .badge circle{fill:var(--err)}#ws .badge text{fill:#fff;font-size:12px;font-weight:700;text-anchor:middle;font-family:Inter,sans-serif}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1>ESP32 trenažér</h1>
+    <p>Semestrálka TPAR: собери схему, проверь провода, запусти симуляцию, потренируй код и теорию</p>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Разделы">
+    <button role="tab" data-tab="lab" aria-selected="true">Сборка схемы</button>
+    <button role="tab" data-tab="code" aria-selected="false">Код</button>
+    <button role="tab" data-tab="quiz" aria-selected="false">Теория</button>
+    <button role="tab" data-tab="schemy" aria-selected="false">Схемы</button>
+    <button role="tab" data-tab="sheet" aria-selected="false">Шпаргалка</button>
+  </nav>
+</header>
+<div class="tasks" id="tasks" aria-label="Úlohy"></div>
+
+<section class="tab" id="tab-lab">
+  <div class="lab">
+    <div class="benchcol">
+      <div class="palette" id="palette" aria-label="Súčiastky"></div>
+      <div class="selbar" id="selbar"><span class="msg" id="selmsg"></span><span id="seltools"></span></div>
+      <div class="bench" id="bench"><svg id="ws" viewBox="0 0 1180 800" role="img" aria-label="Breadboard s ESP32"></svg></div>
+      <div class="benchfoot">
+        <button class="btn sm" id="zout" aria-label="Уменьшить">−</button>
+        <button class="btn sm" id="zfit">По ширине</button>
+        <button class="btn sm" id="zin" aria-label="Увеличить">+</button>
+        <button class="btn sm" id="undo">↶ Отменить</button>
+        <button class="btn sm" id="clear">Очистить</button>
+        <span class="sp"></span>
+        <label class="toggle"><input type="checkbox" id="railsT"> Шины + / −</label>
+        <label class="toggle"><input type="checkbox" id="hints" checked> Подсказки</label>
+      </div>
+      <p class="small muted" style="margin:0">Провод: коснись вывода, потом второго вывода. USB-кабель: коснись USB платы, потом компьютера справа (или кнопка «USB kábel»). Деталь перетаскивай за корпус. Коснись провода, чтобы удалить его. Во время симуляции кнопки нажимаются прямо на схеме.</p>
+    </div>
+    <aside class="side">
+      <div class="card task" id="taskcard"></div>
+      <div class="actions" id="actions">
+        <button class="btn pri" id="check">Проверить схему</button>
+        <button class="btn dark" id="run">▶ Симуляция</button>
+        <button class="btn" id="fault">Найди ошибку</button>
+        <button class="btn" id="solve">Показать решение</button>
+        <button class="btn" id="exam" style="grid-column:1/-1">Режим экзамена (случайная úloha, таймер)</button>
+      </div>
+      <div class="card exam" id="examcard" hidden></div>
+      <div class="card" id="results" hidden></div>
+      <div class="card" id="simpanel" hidden></div>
+    </aside>
+  </div>
+</section>
+
+<section class="tab" id="tab-code" hidden>
+  <div class="codegrid">
+    <div>
+      <div class="seg" id="codeseg">
+        <button data-m="fill" aria-pressed="true">Доплни код</button>
+        <button data-m="bug" aria-pressed="false">Найди ошибку в коде</button>
+        <button data-m="mine" aria-pressed="false">Код для моей схемы</button>
+      </div>
+      <div id="codebox"></div>
+    </div>
+    <aside class="card" id="codeside"></aside>
+  </div>
+</section>
+
+<section class="tab" id="tab-quiz" hidden><div class="quiz" id="quiz"></div></section>
+<section class="tab" id="tab-schemy" hidden><div class="schwrap" id="schemybox"></div></section>
+<section class="tab" id="tab-sheet" hidden><div class="sheet" id="sheet"></div></section>
+</div>
+<div class="mbar" id="mbar"><button class="btn pri" id="mcheck">Проверить</button><button class="btn dark" id="mrun">▶ Симуляция</button></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+{
+"use strict";
+
+// ================= DATA =================
+const W=1180,H=800,PITCH=40,PX0=130,TY=330,BY=440,HX0=60,HOLES=23;
+const TOP=['GND','23','22','TX','RX','21','GND','19','18','5','17','16','4','0','2','15','D1','D0','CLK'];
+const BOT=['3V3','EN','VP','VN','34','35','32','33','25','26','27','14','12','GND','13','D2','D3','CMD','5V'];
+const ALIAS={TX:1,RX:3,VP:36,VN:39,D1:8,D0:7,CLK:6,D2:9,D3:10,CMD:11};
+const PINS={};
+function addPin(k,l,x,y,row){const id='P:'+k;let kind='gpio',gpio=null;if(l==='GND')kind='gnd';else if(l==='3V3')kind='v33';else if(l==='5V')kind='v5';else if(l==='EN')kind='en';else gpio=(l in ALIAS)?ALIAS[l]:+l;PINS[id]={id,label:l,x,y,row,kind,gpio};}
+TOP.forEach((l,i)=>addPin('t'+i,l,PX0+i*PITCH,TY,'t'));
+BOT.forEach((l,i)=>addPin('b'+i,l,PX0+i*PITCH,BY,'b'));
+const GPIO2PIN={};for(const p of Object.values(PINS))if(p.gpio!=null)GPIO2PIN[p.gpio]=p.id;
+const RAILS=[{id:'TP',y:30,pol:'+',nm:'horná + lišta'},{id:'TN',y:56,pol:'−',nm:'horná − lišta'},{id:'BP',y:744,pol:'+',nm:'dolná + lišta'},{id:'BN',y:770,pol:'−',nm:'dolná − lišta'}];
+const RAILY={};RAILS.forEach(r=>RAILY[r.id]=r.y);
+const USBT={'U:board':{x:950,y:386,nm:'USB порт платы'},'U:pc':{x:994,y:588,nm:'USB порт компьютера'}};
+const isUsbT=id=>id.startsWith('U:');
+const FLASH=[6,7,8,9,10,11],UART=[1,3],STRAP=[0,2,5,12,15],INONLY=[34,35,36,39];
+const ADC1=[32,33,34,35,36,39],ADC2=[0,2,4,12,13,14,15,25,26,27],DACP=[25,26];
+const canOut=g=>g!=null&&!INONLY.includes(g)&&!FLASH.includes(g)&&!UART.includes(g);
+const canIn=g=>g!=null&&!FLASH.includes(g)&&!UART.includes(g);
+const isADC=g=>ADC1.includes(g)||ADC2.includes(g);
+const gname=g=>({36:'GPIO 36 (VP)',39:'GPIO 39 (VN)',1:'GPIO 1 (TX)',3:'GPIO 3 (RX)',6:'GPIO 6 (CLK)',7:'GPIO 7 (D0)',8:'GPIO 8 (D1)',9:'GPIO 9 (D2)',10:'GPIO 10 (D3)',11:'GPIO 11 (CMD)'}[g]||'GPIO '+g);
+
+function pinDesc(p){
+  if(p.kind==='gnd')return'Земля (GND). Все три пина GND на плате соединены между собой.';
+  if(p.kind==='v33')return S.rails?'+3,3 V. Пин 3V3 на плате один: веди его на + шину (lišta) и раздавай оттуда.':'+3,3 V. Пин 3V3 на плате один — к нему можно подключить несколько проводов (в соседние дырки возле пина).';
+  if(p.kind==='v5')return'5 V от USB. Никогда не подавай 5 V на GPIO!';
+  if(p.kind==='en')return'EN = reset платы. Ничего сюда не подключай.';
+  const g=p.gpio;
+  if(FLASH.includes(g))return'Связан с flash-памятью (GPIO 6–11). Использовать нельзя.';
+  if(UART.includes(g))return'UART0 — связь с Thonny по USB. Деталь здесь мешает загрузке программы.';
+  const f=[];
+  if(INONLY.includes(g))f.push('только вход, без pull-up');else f.push('вход/выход, PWM');
+  if(ADC1.includes(g))f.push('ADC1 (аналоговый вход)');else if(ADC2.includes(g))f.push('ADC2 (не работает с WiFi)');
+  if(DACP.includes(g))f.push('DAC (аналоговый выход)');
+  if(g===21)f.push('I²C SDA по умолчанию');if(g===22)f.push('I²C SCL по умолчанию');
+  if(STRAP.includes(g))f.push('strapping-пин: влияет на старт, лучше избегать');
+  const role={16:'в návode: hlavná LED',17:'в návode: pomocná LED',13:'в návode: tlačidlo NAHOR',14:'в návode: tlačidlo NADOL',34:'в návode: potenciometer',4:'в návode: DHT data',21:'в návode: OLED SDA',22:'в návode: OLED SCL',25:'в návode: DAC výstup'}[g];
+  if(role)f.push(role);
+  return f.join(' · ');
+}
+
+// component types: terminal offsets in local coords [dx,dy,label]
+const CT={
+  led:{pre:'LED',nm:'LED',terms:{K:[0,-34,'K — katóda (krátka nožička)'],A:[0,36,'A — anóda (dlhá nožička)']},box:[-20,-40,40,82]},
+  res:{pre:'R',nm:'Rezistor',terms:{'1':[-46,0,'vývod 1'],'2':[46,0,'vývod 2']},box:[-50,-14,100,28]},
+  btn:{pre:'TL',nm:'Tlačidlo',terms:{'1l':[-26,-26,'vývod 1.l'],'1r':[26,-26,'vývod 1.r'],'2l':[-26,26,'vývod 2.l'],'2r':[26,26,'vývod 2.r']},box:[-32,-32,64,64]},
+  pot:{pre:'POT',nm:'Potenciometer',terms:{E1:[-30,44,'krajný vývod 1'],W:[0,44,'bežec — stredný vývod (SIG)'],E2:[30,44,'krajný vývod 2']},box:[-38,-30,76,80]},
+  dht:{pre:'DHT',nm:'DHT11 modul',terms:{out:[-24,44,'out — dáta'],vcc:[0,44,'+ — napájanie'],gnd:[24,44,'− — GND']},box:[-34,-40,68,90]},
+  oled:{pre:'OLED',nm:'OLED SSD1306',terms:{GND:[-39,66,'GND'],VCC:[-13,66,'VCC — napájanie'],SCL:[13,66,'SCL — hodiny I²C'],SDA:[39,66,'SDA — dáta I²C']},box:[-76,-54,152,122]},
+  probe:{pre:'OSC',nm:'Osciloskop',terms:{p:[-22,48,'sonda (+) — meraný signál'],g:[22,48,'zem sondy (−)']},box:[-52,-40,104,94]}
+};
+const TNAME={led:'LED',btn:'tlačidlo',pot:'potenciometer',dht:'DHT11',oled:'OLED displej',probe:'osciloskop (sonda)',res:'rezistor'};
+const RVALS=[100,220,330,1000,10000];
+const rtxt=v=>v>=1000?(v/1000)+' kΩ':v+' Ω';
+const BANDS={100:['#7b3f00','#111','#7b3f00'],220:['#d32f2f','#d32f2f','#7b3f00'],330:['#f57c00','#f57c00','#7b3f00'],1000:['#7b3f00','#111','#d32f2f'],10000:['#7b3f00','#111','#f57c00']};
+const BANDNM={100:'hnedá, čierna, hnedá',220:'červená, červená, hnedá',330:'oranžová, oranžová, hnedá',1000:'hnedá, čierna, červená',10000:'hnedá, čierna, oranžová'};
+
+const TASKS={
+ 1:{t:'Jas LED tlačidlami',sk:'Navrhnite systém pre reguláciu jasu LED s využitím tlačidiel nahor a nadol. Prekročenie hodnoty jasu LED pod 50 % indikujte blikaním pomocnej LED, pri dosiahnutí 25 % bude svietiť trvale.',
+    ru:'Регулировка яркости LED кнопками вверх/вниз. Если яркость ниже 50 % — вспомогательный LED мигает, при 25 % и меньше — светит постоянно.',
+    need:{led:2,btn:2},pins:{main:16,aux:17,up:13,down:14},
+    spoje:[['GPIO 16','220 Ω → A hlavnej LED','K → GND'],['GPIO 17','220 Ω → A pomocnej LED','K → GND'],['GPIO 13','tlačidlo NAHOR','uhlopriečny vývod → GND'],['GPIO 14','tlačidlo NADOL','uhlopriečny vývod → GND']]},
+ 2:{t:'Jas LED potenciometrom',sk:'Navrhnite systém pre reguláciu jasu LED s využitím potenciometra. Prekročenie hodnoty jasu LED nad 75 % indikujte blikaním pomocnej LED, pri dosiahnutí 90 % bude svietiť trvale.',
+    ru:'Регулировка яркости LED потенциометром. Яркость выше 75 % — вспомогательный LED мигает, при 90 % и больше — светит постоянно.',
+    need:{led:2,pot:1},pins:{main:16,aux:17,pot:34},
+    spoje:[['GPIO 16','220 Ω → A hlavnej LED','K → GND'],['GPIO 17','220 Ω → A pomocnej LED','K → GND'],['GPIO 34','stred (bežec) potenciometra','–'],['3V3','krajný vývod potenciometra','–'],['GND','druhý krajný vývod','–']]},
+ 3:{t:'Teplota a vlhkosť, limit 40 %RH',sk:'Navrhnite systém pre meranie teploty a relatívnej vzdušnej vlhkosti. Namerané údaje budú zobrazené na displeji a budú sa obnovovať každé 2 s. Systém upozorní na prekročenie nastavenej limitnej hodnoty relatívnej vzdušnej vlhkosti 40 %RH.',
+    ru:'Измерение температуры и влажности, вывод на дисплей, обновление каждые 2 с. Предупреждение при влажности выше 40 %RH.',
+    need:{led:1,dht:1,oled:1},pins:{aux:17,dht:4},
+    spoje:[['GPIO 17','220 Ω → A výstražnej LED','K → GND'],['GPIO 4','DHT11 out','dáta'],['GPIO 22','OLED SCL','hodiny I²C'],['GPIO 21','OLED SDA','dáta I²C'],['3V3','DHT + a OLED VCC','cez + lištu'],['GND','DHT −, OLED GND, katóda LED','cez − lištu']]},
+ 4:{t:'Teplota a vlhkosť, limit 25 °C',sk:'Navrhnite systém pre meranie teploty a relatívnej vzdušnej vlhkosti. Namerané údaje budú zobrazené na displeji a budú sa obnovovať každé 2 s. Systém upozorní na prekročenie nastavenej limitnej hodnoty teploty 25 °C.',
+    ru:'То же, что úloha 3, но предупреждение при температуре выше 25 °C.',
+    need:{led:1,dht:1,oled:1},pins:{aux:17,dht:4},
+    spoje:[['GPIO 17','220 Ω → A výstražnej LED','K → GND'],['GPIO 4','DHT11 out','dáta'],['GPIO 22','OLED SCL','hodiny I²C'],['GPIO 21','OLED SDA','dáta I²C'],['3V3','DHT + a OLED VCC','cez + lištu'],['GND','DHT −, OLED GND, katóda LED','cez − lištu']]},
+ 5:{t:'Generátor priebehov',sk:'Navrhnite systém pre generovanie priebehov. Bude možné prepínať minimálne medzi 2 druhmi priebehov pomocou tlačidla. Bude možné meniť amplitúdu priebehu s využitím potenciometra.',
+    ru:'Генератор сигналов: кнопкой переключать минимум 2 вида сигнала, потенциометром менять амплитуду. Выход DAC на GPIO 25 (щуп осциллографа), сигнал рисуется на OLED.',
+    need:{btn:1,pot:1,oled:1,probe:1},pins:{up:13,pot:34,dac:25},
+    spoje:[['GPIO 13','tlačidlo','druhý vývod → GND'],['GPIO 25','sonda osciloskopu (DAC)','zem sondy → GND'],['GPIO 34','stred potenciometra','kraje → 3V3 a GND'],['GPIO 22','OLED SCL',''],['GPIO 21','OLED SDA',''],['3V3','potenciometer, OLED VCC','cez + lištu'],['GND','tlačidlo, potenciometer, OLED','cez − lištu']]},
+ 6:{t:'Napätie a pomocná LED',sk:'Navrhnite systém pre meranie napätia s využitím potenciometra. Prekročenie hodnoty napätia nad 2 V indikuje blikaním pomocnej LED diódy, pri prekročení napätia nad 2,5 V bude svietiť trvale.',
+    ru:'Измерение напряжения потенциометром. Выше 2 V — вспомогательный LED мигает, выше 2,5 V — светит постоянно.',
+    need:{led:1,pot:1},pins:{aux:17,pot:34},
+    spoje:[['GPIO 17','220 Ω → A pomocnej LED','K → GND'],['GPIO 34','stred potenciometra','–'],['3V3','krajný vývod potenciometra','–'],['GND','druhý krajný vývod, katóda LED','–']]},
+ 7:{t:'Napätie na displeji',sk:'Navrhnite systém pre meranie napätia s využitím potenciometra, namerané napätie bude zobrazené na displeji vo Voltoch. Prekročenie hodnoty napätia nad 2,5 V indikuje upozornenie na displeji.',
+    ru:'Измерение напряжения потенциометром, вывод на дисплей в вольтах. Выше 2,5 V — предупреждение на дисплее.',
+    need:{pot:1,oled:1},pins:{pot:34},
+    spoje:[['GPIO 34','stred potenciometra','kraje → 3V3 a GND'],['GPIO 22','OLED SCL',''],['GPIO 21','OLED SDA',''],['3V3','potenciometer, OLED VCC','cez + lištu'],['GND','potenciometer, OLED GND','cez − lištu']]},
+ 8:{t:'5 pásiem v riadkoch displeja',sk:'Navrhnite systém pre meranie napätia s využitím potenciometra, namerané napätie bude zobrazené na displeji vo Voltoch. Rozsah 0,15 V – 3,15 V rozdeľte do 5 pásiem, ktoré budete zobrazovať v príslušných riadkoch displeja. Spodný riadok je najnižšia hodnota.',
+    ru:'Напряжение на дисплее в вольтах. Диапазон 0,15–3,15 V делится на 5 зон по 0,6 V, каждая зона в своей строке дисплея. Нижняя строка — самое низкое значение.',
+    need:{pot:1,oled:1},pins:{pot:34},
+    spoje:[['GPIO 34','stred potenciometra','kraje → 3V3 a GND'],['GPIO 22','OLED SCL',''],['GPIO 21','OLED SDA',''],['3V3','potenciometer, OLED VCC','cez + lištu'],['GND','potenciometer, OLED GND','cez − lištu']]}
+};
+
+// ---------- reference layouts ----------
+function REF(t){return S.rails?REF_RAILS(t):stripRails(REF_RAILS(t));}
+function REF_RAILS(t){
+  const comps=[],wires=[];let n=1;
+  const mk=(type,x,y,rot=0,o={})=>{const c={id:'c'+(n++),type,x,y,rot,...o};comps.push(c);return c;};
+  const w=(a,b)=>wires.push({id:'w'+(wires.length+1),a,b});
+  const pin=(row,label)=>Object.values(PINS).find(p=>p.row===row&&p.label===label).id;
+  const R=(r,k)=>`R:${r}:${k}`;
+  const ledPair=(gp,x,rk,role)=>{const L=mk('led',x,170,0,{role});const r=mk('res',x+40,246,90,{val:220});w(pin('t',String(gp)),r.id+'.2');w(r.id+'.1',L.id+'.A');w(L.id+'.K',R('TN',rk));return L;};
+  const pot=()=>{const p=mk('pot',300,620);w('P:b4',p.id+'.W');w(p.id+'.E1',R('BN',5));w(p.id+'.E2',R('BP',7));return p;};
+  const oled=()=>{const o=mk('oled',260,170);w(o.id+'.SCL','P:t2');w(o.id+'.SDA','P:t5');w(o.id+'.GND',R('TN',4));w(o.id+'.VCC',R('TP',6));return o;};
+  const power=(top)=>{w('P:b0',R('BP',2));w('P:b13',R('BN',15));if(top){w(R('BP',0),R('TP',0));w('P:t6',R('TN',8));}};
+  if(t===1||t===2){ledPair(16,590,13,'main');ledPair(17,470,10,'aux');w('P:t6',R('TN',8));}
+  if(t===1){const u=mk('btn',690,580);w('P:b14',u.id+'.1l');w(u.id+'.2r',R('BN',17));const d=mk('btn',560,580);w('P:b11',d.id+'.1l');w(d.id+'.2r',R('BN',13));w('P:b13',R('BN',15));}
+  if(t===2){pot();w('P:b0',R('BP',2));w('P:b13',R('BN',15));}
+  if(t===3||t===4){ledPair(17,470,10,'aux');const d=mk('dht',700,170);w(d.id+'.out','P:t12');w(d.id+'.vcc',R('TP',16));w(d.id+'.gnd',R('TN',17));oled();power(true);}
+  if(t===5){oled();const b=mk('btn',690,580);w('P:b14',b.id+'.1l');w(b.id+'.2r',R('BN',17));pot();const pr=mk('probe',470,610);w('P:b8',pr.id+'.p');w(pr.id+'.g',R('BN',12));power(true);}
+  if(t===6){ledPair(17,470,10,'aux');w('P:t6',R('TN',8));pot();w('P:b0',R('BP',2));w('P:b13',R('BN',15));}
+  if(t===7||t===8){oled();pot();power(true);}
+  wires.push({id:'w'+(wires.length+1),a:'U:board',b:'U:pc',usb:true});
+  return {comps,wires,seq:n};
+}
+
+// ---------- code templates ----------
+// [[key]] = blank; BL[key] = [correct, wrong..., why]
+const CODE={};
+CODE[1]=`import time
+from machine import Pin, PWM
+
+PRAH_BLIK = 50         # pod touto hodnotou blika
+PRAH_TRVALO = 25       # na tejto hodnote a menej svieti trvalo
+KROK = 5               # o kolko % zmeni jas jeden klik
+
+led = PWM(Pin([[p16]]), freq=[[freq]])
+pomocna = Pin(17, Pin.OUT)
+btn_hore = Pin(13, Pin.IN, [[pull]])
+btn_dole = Pin(14, Pin.IN, Pin.PULL_UP)
+
+def nastav_jas(percenta):
+    led.duty_u16(int(percenta * [[max16]] / 100))
+
+jas = 100
+nastav_jas(jas)
+predtym_hore = 1
+predtym_dole = 1
+posledne_blik = time.ticks_ms()
+
+while True:
+    hore = btn_hore.value()
+    dole = btn_dole.value()
+    if predtym_hore == 1 and hore == [[edge]]:
+        jas = min(100, jas + KROK)
+        nastav_jas(jas)
+        print("Jas:", jas, "%")
+    if predtym_dole == 1 and dole == 0:
+        jas = max(0, jas - KROK)
+        nastav_jas(jas)
+        print("Jas:", jas, "%")
+    predtym_hore = hore
+    predtym_dole = dole
+
+    if jas [[cmp1]] PRAH_TRVALO:
+        pomocna.value(1)
+    elif jas < PRAH_BLIK:
+        teraz = time.ticks_ms()
+        if time.ticks_diff(teraz, posledne_blik) >= 250:
+            posledne_blik = teraz
+            pomocna.value([[toggle]])
+    else:
+        pomocna.value(0)
+    time.sleep_ms(20)`;
+CODE[2]=`import time
+from machine import Pin, PWM, ADC
+
+PRAH_BLIK = 75      # nad touto hodnotou blika
+PRAH_TRVALO = 90    # na tejto hodnote a viac svieti trvalo
+
+led = PWM(Pin(16), freq=1000)
+pomocna = Pin(17, Pin.OUT)
+pot = ADC(Pin([[p34]]))
+pot.atten([[atten]])
+
+posledne_blik = time.ticks_ms()
+posledne_vypis = time.ticks_ms()
+
+while True:
+    surova = pot.[[readfn]]()
+    jas = surova * 100 // 65535
+    led.duty_u16([[dutyarg]])             # poloha potenciometra = jas LED
+
+    teraz = time.ticks_ms()
+    if jas [[cmp2]] PRAH_TRVALO:
+        pomocna.value(1)
+    elif jas > PRAH_BLIK:
+        if time.ticks_diff(teraz, posledne_blik) >= [[blinkms]]:
+            posledne_blik = teraz
+            pomocna.value(not pomocna.value())
+    else:
+        pomocna.value(0)
+
+    if time.ticks_diff(teraz, posledne_vypis) >= 500:
+        posledne_vypis = teraz
+        print("Jas:", jas, "%")
+    time.sleep_ms(20)`;
+const C34=(cond,lab)=>`import time
+import dht
+import ssd1306
+from machine import Pin, I2C
+
+LIMIT_RH = 40.0                  # uloha 3: limit vlhkosti v %RH
+LIMIT_T = 25.0                   # uloha 4: limit teploty v C
+
+senzor = dht.DHT11(Pin([[p4]]))         # Wokwi: dht.DHT22(Pin(4))
+alarm = Pin(17, Pin.OUT)
+i2c = I2C(0, sda=Pin([[sda]]), scl=Pin([[scl]]))
+oled = ssd1306.SSD1306_I2C(128, 64, i2c)
+
+while True:
+    oled.[[fill]](0)
+    try:
+        senzor.[[measure]]()
+        t = senzor.temperature()
+        h = senzor.humidity()
+        oled.text("Teplota:", 0, 0)
+        oled.text("{:.1f} C".format(t), 0, 10)
+        oled.text("Vlhkost:", 0, 24)
+        oled.text("{:.1f} %RH".format(h), 0, 34)
+        prekrocene = [[${cond}]]
+        if prekrocene:
+            oled.text("${lab}", 0, 54)
+        alarm.value(1 if prekrocene else 0)
+        print("T =", t, "C   RH =", h, "%")
+    except OSError:
+        oled.text("Chyba senzora", 0, 0)
+    oled.[[show]]()
+    time.sleep([[sleep]])                   # obnova kazde 2 s`;
+CODE[3]=C34('cond3','! RH > 40 % !');
+CODE[4]=C34('cond4','! T > 25 C !');
+CODE[5]=`import math
+import time
+import ssd1306
+from machine import Pin, ADC, DAC, I2C
+
+N = 32                                   # vzoriek na periodu
+NAZVY = ["Sinus", "Trojuholnik", "Obdlznik", "Pila"]
+
+def tabulka(typ):
+    vzorky = []
+    for i in range(N):
+        if typ == 0:
+            v = (math.sin(2 * math.pi * i / N) + 1) / 2
+        elif typ == 1:
+            v = 1 - abs(2 * i / N - 1)
+        elif typ == 2:
+            v = 1 if i < N // 2 else 0
+        else:
+            v = i / (N - 1)
+        vzorky.append(v)                 # kazda hodnota je 0 az 1
+    return vzorky
+
+TABULKY = [tabulka(k) for k in range(len(NAZVY))]
+
+dac = DAC(Pin([[p25]]))
+pot = ADC(Pin(34))
+pot.atten(ADC.ATTN_11DB)
+btn = Pin(13, Pin.IN, Pin.PULL_UP)
+i2c = I2C(0, sda=Pin(21), scl=Pin(22))
+oled = ssd1306.SSD1306_I2C(128, 64, i2c)
+
+def nakresli(typ, amp):
+    oled.fill(0)
+    oled.text(NAZVY[typ], 0, 0)
+    oled.text("A = {} %".format(int(amp * 100)), 0, 56)
+    predch = None
+    for x in range(128):                 # 32 px = 1 perioda
+        y = 52 - int(TABULKY[typ][x % N] * amp * 40)
+        if predch is not None:
+            oled.line(x - 1, predch, x, y, 1)
+        predch = y
+    oled.show()
+
+typ = 0
+i = 0
+predtym = 1
+posledny_klik = time.ticks_ms()
+posledna_kresba = time.ticks_ms()
+
+while True:
+    teraz = time.ticks_ms()
+    stav = btn.value()
+    if predtym == 1 and stav == 0 and time.ticks_diff(teraz, posledny_klik) > 200:
+        posledny_klik = teraz
+        typ = (typ + 1) [[mod]] len(TABULKY)
+    predtym = stav
+
+    amp = pot.read_u16() / [[ampdiv]]         # amplituda 0 az 1
+    hodnota = int(TABULKY[typ][i] * amp * [[dacmax]])
+    dac.[[dacfn]](hodnota)                   # 0-255 = 0 az cca 3,3 V
+    i = (i + 1) % N
+
+    if time.ticks_diff(teraz, posledna_kresba) >= 300:
+        posledna_kresba = teraz
+        nakresli(typ, amp)
+    time.sleep_ms(5)`;
+const ZMERAJ=`pot = ADC(Pin(34))
+pot.atten(ADC.ATTN_11DB)
+
+def zmeraj_napatie():
+    sucet = 0
+    for _ in range(16):
+        sucet += pot.read_u16()             # Wokwi: idealny prevod
+    return sucet / 16 * [[vref]] / 65535`;
+CODE[6]=`import time
+from machine import Pin, ADC
+
+${ZMERAJ}
+
+PRAH_BLIK = [[pb]]     # V
+PRAH_TRVALO = 2.5   # V
+pomocna = Pin(17, Pin.OUT)
+posledne_blik = time.ticks_ms()
+posledne_vypis = time.ticks_ms()
+
+while True:
+    u = zmeraj_napatie()
+    teraz = time.ticks_ms()
+    if u > [[first]]:
+        pomocna.value(1)
+    elif u > PRAH_BLIK:
+        if time.ticks_diff(teraz, posledne_blik) >= 250:
+            posledne_blik = teraz
+            pomocna.value(not pomocna.value())
+    else:
+        pomocna.value([[offv]])
+    if time.ticks_diff(teraz, posledne_vypis) >= 500:
+        posledne_vypis = teraz
+        print("U = {:.2f} V".format(u))
+    time.sleep_ms(20)`;
+CODE[7]=`import time
+import ssd1306
+from machine import Pin, I2C, ADC
+
+${ZMERAJ}
+
+LIMIT = [[lim]]   # V
+i2c = I2C(0, sda=Pin(21), scl=Pin(22))
+oled = ssd1306.SSD1306_I2C([[ow]], [[oh]], i2c)
+
+while True:
+    u = zmeraj_napatie()
+    oled.fill(0)
+    oled.text("Napatie:", 0, 0)
+    oled.text([[fmt]].format(u), 0, 16)
+    if u [[cmp7]] LIMIT:
+        oled.text("!! POZOR !!", 0, 40)
+        oled.text("U > {:.1f} V".format(LIMIT), 0, 52)
+    oled.show()
+    time.sleep_ms(200)`;
+CODE[8]=`import time
+import ssd1306
+from machine import Pin, I2C, ADC
+
+${ZMERAJ}
+
+U_MIN = 0.15
+U_MAX = 3.15
+POCET = 5
+SIRKA = (U_MAX - U_MIN) / [[pocet]]          # 0,6 V
+
+i2c = I2C(0, sda=Pin(21), scl=Pin(22))
+oled = ssd1306.SSD1306_I2C(128, 64, i2c)
+
+while True:
+    u = zmeraj_napatie()
+    oled.fill(0)
+    oled.text("U = {:.2f} V".format(u), 0, 0)
+    if U_MIN <= u <= U_MAX:
+        pasmo = [[minf]](POCET - 1, int((u - [[umin]]) / SIRKA))
+    else:
+        pasmo = None
+        oled.text("Mimo rozsahu", 0, 12)
+    for k in range(POCET):
+        riadok = [[row]]                      # pasmo 0 = spodny riadok
+        dol = U_MIN + k * SIRKA
+        oled.text("{:.2f}-{:.2f}".format(dol, dol + SIRKA), 0, riadok * [[px]])
+        if k == pasmo:
+            oled.text("{:.2f}V".format(u), 80, riadok * 8)
+    oled.show()
+    time.sleep_ms(200)`;
+
+const BL={
+ p16:['16','34','6','LED potrebuje výstupný pin s PWM. GPIO 34 je len vstup, GPIO 6 je flash. В návode hlavná LED = GPIO 16.'],
+ freq:['1000','1','65535','Для LED хватает 1000 Hz — мерцания не видно. 1 Hz — LED будет мигать, а не регулироваться.'],
+ pull:['Pin.PULL_UP','Pin.PULL_DOWN','Pin.OUT','Кнопка идёт на GND, внутренний pull-up держит пин в 1, нажатие даёт 0.'],
+ max16:['65535','255','4095','duty_u16 принимает 16-битное число 0–65535 (65535 = полная яркость).'],
+ edge:['0','1','Ловим переход 1 → 0 (момент нажатия): с PULL_UP нажатая кнопка читается как 0.'],
+ cmp1:['<=','>=','>','«При достижении 25 %» = 25 и меньше → <=. Эта проверка стоит первой, иначе elif до неё не дойдёт.'],
+ toggle:['not pomocna.value()','1','0','Мигание = переключение состояния каждые 250 ms: новое значение = not текущее.'],
+ p34:['34','16','25','Потенциометр нужен на аналоговом входе ADC1 (32–39). GPIO 34 — так в návode.'],
+ atten:['ADC.ATTN_11DB','ADC.ATTN_0DB','Затухание 11 dB даёт диапазон примерно 0–3,3 V. С 0 dB АЦП насыщается уже около 1 V.'],
+ readfn:['read_u16','value','write','read_u16() возвращает 0–65535. value() — это для Pin, write() — для DAC.'],
+ dutyarg:['surova','jas','surova * 100','duty_u16 тоже 0–65535, поэтому сырое значение АЦП можно отдать напрямую. jas (0–100) дал бы почти тёмный LED.'],
+ cmp2:['>=','<=','<','«При достижении 90 %» = 90 и больше → >=, и проверяется первым.'],
+ blinkms:['250','2000','0','Период переключения 250 ms — видимое мигание. 0 → переключение каждый цикл (выглядит как полусвет).'],
+ p4:['4','34','21','DHT общается в обе стороны → нужен обычный I/O пин (не 34–39). 21 занят OLED SDA.'],
+ sda:['21','22','SDA (данные I²C) по умолчанию на GPIO 21. Перепутаешь с 22 → OSError: ENODEV.'],
+ scl:['22','21','SCL (такт I²C) по умолчанию на GPIO 22.'],
+ fill:['fill','clear','show','oled.fill(0) стирает экран (всё чёрным). Метода clear() в ssd1306 нет.'],
+ measure:['measure','read','value','Сначала senzor.measure(), потом temperature() и humidity().'],
+ show:['show','fill','update','Без oled.show() на дисплее ничего не изменится — данные остаются в буфере.'],
+ sleep:['2','0.2','20','Обновление каждые 2 s. DHT нельзя читать чаще (иначе OSError).'],
+ cond3:['h > LIMIT_RH','t > LIMIT_RH','h < LIMIT_RH','Úloha 3: превышение влажности → h > 40 %RH.'],
+ cond4:['t > LIMIT_T','h > LIMIT_T','t < LIMIT_T','Úloha 4: превышение температуры → t > 25 °C.'],
+ p25:['25','27','34','Настоящий DAC у ESP32 только на GPIO 25 и 26.'],
+ mod:['%','//','+','(typ + 1) % 4 крутит 0,1,2,3,0… Без % после 4 нажатий будет IndexError.'],
+ ampdiv:['65535','255','100','read_u16() / 65535 → амплитуда от 0 до 1.'],
+ dacmax:['255','65535','4095','DAC 8-битный: 0–255 ≈ 0–3,3 V.'],
+ dacfn:['write','duty_u16','value','У DAC метод write(0–255).'],
+ vref:['3.3','5','1.1','Среднее сырое значение × 3,3 / 65535 = напряжение в вольтах (питание 3,3 V).'],
+ pb:['2.0','2.5','0.2','Мигание при напряжении выше 2 V.'],
+ first:['PRAH_TRVALO','PRAH_BLIK','Сначала проверяем более высокий порог 2,5 V (светит постоянно), иначе условие > 2 V перехватит всё.'],
+ offv:['0','1','Ниже 2 V LED выключен.'],
+ lim:['2.5','2.0','3.3','Предупреждение при U > 2,5 V.'],
+ ow:['128','16','Ширина OLED 128 px.'],
+ oh:['64','2','8','Высота 64 px (8 строк по 8 px).'],
+ fmt:['"{:.2f} V"','u','"%d V"','text() принимает только строку: "{:.2f} V".format(u) → «2.08 V».'],
+ cmp7:['>','<','==','Превышение = больше лимита.'],
+ pocet:['POCET','4','3.0','Ширина зоны = 3 V / 5 = 0,6 V.'],
+ minf:['min','max','int','min(4, …) не даёт зоне стать 5 при u = 3,15 V (зон всего 0–4).'],
+ umin:['U_MIN','U_MAX','0','Зона считается от начала диапазона: (u − 0,15) / 0,6.'],
+ row:['7 - k','k','3 + k','Нижняя строка (7) = самая низкая зона 0 → riadok = 7 − k.'],
+ px:['8','16','1','Строка r имеет y = r × 8 пикселей.']
+};
+
+// find-the-bug variants: [find, replace, why]
+const BUGS={
+ 1:[['    if jas <= PRAH_TRVALO:\n        pomocna.value(1)\n    elif jas < PRAH_BLIK:','    if jas < PRAH_BLIK:\n        pomocna.value(1)\n    elif jas <= PRAH_TRVALO:','Порядок условий: jas < 50 срабатывает и для 25 %, поэтому ветка «постоянно» никогда не выполнится. Проверку 25 % ставят первой.'],
+    ['btn_hore = Pin(13, Pin.IN, Pin.PULL_UP)','btn_hore = Pin(13, Pin.IN)','Нет Pin.PULL_UP — вход «висит в воздухе» и читает случайные 0/1, кнопка срабатывает сама.'],
+    ['    if predtym_hore == 1 and hore == 0:','    if hore == 0:','Нет проверки перехода 1 → 0: пока кнопка зажата, яркость растёт каждый цикл (20 ms), а не на 5 % за нажатие.'],
+    ['led = PWM(Pin(16), freq=1000)','led = Pin(16, Pin.OUT)','Обычный Pin умеет только 0/1 и не имеет duty_u16 → AttributeError. Для яркости нужен PWM.'],
+    ['        if time.ticks_diff(teraz, posledne_blik) >= 250:\n            posledne_blik = teraz\n            pomocna.value(not pomocna.value())','        time.sleep(0.25)\n        posledne_blik = teraz\n        pomocna.value(not pomocna.value())','time.sleep() блокирует программу — во время паузы кнопки не читаются. Мигание делают через ticks_ms.']],
+ 2:[['pot = ADC(Pin(34))','pot = ADC(Pin(16))','GPIO 16 не аналоговый вход → ValueError: invalid Pin for ADC. Потенциометр на ADC1: 32–39.'],
+    ['pot.atten(ADC.ATTN_11DB)','pot.atten(ADC.ATTN_0DB)','С 0 dB диапазон около 0–1 V: дальше значение упирается в максимум, LED на 100 % уже с трети оборота.'],
+    ['    led.duty_u16(surova)','    led.duty_u16(jas)','jas — это 0–100, а duty_u16 ждёт 0–65535: LED будет почти тёмным.'],
+    ['    if jas >= PRAH_TRVALO:','    if jas > PRAH_BLIK:','Первым условием стоит «> 75» → ветка «постоянно при 90 %» недостижима, и при 80 % LED светит, а не мигает.'],
+    ['    time.sleep_ms(20)','    time.sleep(1)','Пауза 1 s: яркость реагирует на потенциометр раз в секунду, мигание ломается.']],
+ 3:[['    oled.show()','    pass','Нет oled.show() — текст остаётся в буфере, экран не обновляется.'],
+    ['i2c = I2C(0, sda=Pin(21), scl=Pin(22))','i2c = I2C(0, sda=Pin(22), scl=Pin(21))','SDA и SCL перепутаны → OSError: [Errno 19] ENODEV при создании дисплея.'],
+    ['senzor = dht.DHT11(Pin(4))','senzor = dht.DHT11(Pin(34))','GPIO 34 только вход, а DHT должен и передавать, и принимать по одному проводу.'],
+    ['        prekrocene = h > LIMIT_RH','        prekrocene = h < LIMIT_RH','Знак наоборот: предупреждение горит, когда влажность НИЖЕ 40 %.'],
+    ['    time.sleep(2)','    time.sleep(0.2)','DHT читают максимум раз в 2 s, иначе OSError, и задание требует обновление каждые 2 s.']],
+ 4:[['        prekrocene = t > LIMIT_T','        prekrocene = h > LIMIT_T','Сравнивается влажность с лимитом температуры — úloha 4 про teplotu: t > 25.'],
+    ['    oled.fill(0)','    pass','Без oled.fill(0) новые цифры рисуются поверх старых — каша на экране.'],
+    ['oled = ssd1306.SSD1306_I2C(128, 64, i2c)','oled = ssd1306.SSD1306_I2C(64, 128, i2c)','Ширина и высота перепутаны: дисплей 128 × 64.'],
+    ['    except OSError:','    except ValueError:','Ошибку датчика (OSError) никто не ловит → программа падает при первом сбое.'],
+    ['        senzor.measure()','        senzor.read()','У объекта DHT нет read() — нужен measure().']],
+ 5:[['dac = DAC(Pin(25))','dac = DAC(Pin(27))','DAC только на GPIO 25 и 26 → ValueError: invalid Pin for DAC.'],
+    ['        typ = (typ + 1) % len(TABULKY)','        typ = typ + 1','Без % len(TABULKY) после 4-го нажатия typ = 4 → IndexError.'],
+    ['    if predtym == 1 and stav == 0 and time.ticks_diff(teraz, posledny_klik) > 200:','    if stav == 0:','Без проверки перехода и паузы 200 ms сигнал переключается каждые 5 ms, пока кнопка зажата.'],
+    ['    hodnota = int(TABULKY[typ][i] * amp * 255)','    hodnota = int(TABULKY[typ][i] * amp * 65535)','DAC 8-битный: значение больше 255 → ValueError.'],
+    ['    amp = pot.read_u16() / 65535         # amplituda 0 az 1','    amp = pot.read_u16()         # amplituda 0 az 1','Без деления amp будет до 65535, а не 0–1.']],
+ 6:[['    if u > PRAH_TRVALO:\n        pomocna.value(1)\n    elif u > PRAH_BLIK:','    if u > PRAH_BLIK:\n        pomocna.value(1)\n    elif u > PRAH_TRVALO:','Порядок порогов: > 2 V стоит первым, поэтому LED горит постоянно уже от 2 V и никогда не мигает.'],
+    ['    return sucet / 16 * 3.3 / 65535','    return sucet * 3.3 / 65535','Забыли разделить сумму на 16 → напряжение в 16 раз больше.'],
+    ['pomocna = Pin(17, Pin.OUT)','pomocna = Pin(17, Pin.IN)','LED на входе — пин не выдаёт ток, LED не светит.'],
+    ['        if time.ticks_diff(teraz, posledne_blik) >= 250:','        if time.ticks_diff(posledne_blik, teraz) >= 250:','ticks_diff(новое, старое): аргументы наоборот → разница отрицательная, LED не мигает.']],
+ 7:[['    oled.fill(0)','    pass','Без fill(0) старые цифры не стираются, текст накладывается.'],
+    ['    oled.text("{:.2f} V".format(u), 0, 16)','    oled.text(u, 0, 16)','text() требует строку, а u — float → TypeError.'],
+    ['    if u > LIMIT:','    if u > 25:','Лимит указан как 25 вместо константы 2.5 → предупреждение никогда не появится.'],
+    ['    oled.show()','    pass','Нет show() — на дисплее ничего не меняется.']],
+ 8:[['        riadok = 7 - k                      # pasmo 0 = spodny riadok','        riadok = k                      # pasmo 0 = spodny riadok','Самая низкая зона окажется в верхней строке (0), а по заданию нижняя строка = наименьшее значение.'],
+    ['        pasmo = min(POCET - 1, int((u - U_MIN) / SIRKA))','        pasmo = int((u - U_MIN) / SIRKA)','При u = 3,15 V получится зона 5, которой нет (0–4) — значение никуда не выведется.'],
+    ['SIRKA = (U_MAX - U_MIN) / POCET          # 0,6 V','SIRKA = (U_MAX - U_MIN) / 4          # 0,6 V','Деление на 4 даёт 0,75 V — зоны не совпадают с заданием (5 по 0,6 V).'],
+    ['        oled.text("{:.2f}-{:.2f}".format(dol, dol + SIRKA), 0, riadok * 8)','        oled.text("{:.2f}-{:.2f}".format(dol, dol + SIRKA), 0, riadok)','y = riadok, а не riadok × 8 → все строки налезают друг на друга в верхних 8 px.']]
+};
+
+// ---------- quiz ----------
+const QUIZ=[
+ ['Какой резистор ставят последовательно с красным LED на GPIO ESP32 (3,3 V, ток около 6 mA)?',['220 Ω','10 kΩ','22 Ω','Резистор не нужен'],'R = (3,3 − 2,0) / 0,006 ≈ 217 Ω → ближайший стандартный 220 Ω. 10 kΩ даст 0,13 mA — LED почти не светит.'],
+ ['Какая ножка LED — анод (A)?',['Длинная, идёт к GPIO через резистор','Короткая, у плоской стороны корпуса','Любая, LED работает в обе стороны','Средняя'],'Анод — длинная ножка, катод (K) — короткая, у плоской стороны. Ток идёт от A к K.'],
+ ['LED горит наоборот (перевёрнут). Что будет?',['Не светит — диод не пропускает ток','Светит слабее','Сгорит GPIO','Будет мигать'],'LED — диод: в обратном направлении ток не идёт, LED просто не светит.'],
+ ['Почему кнопке на GPIO 13 не нужен резистор?',['Внутренний pull-up (Pin.PULL_UP) держит пин в 1','Кнопка сама является резистором','Потому что GPIO 13 аналоговый','Резистор нужен всегда'],'Встроенный pull-up ≈ 45 kΩ тянет пин к 1, нажатие соединяет с GND → 0.'],
+ ['Кнопка подключена GPIO → кнопка → GND, в коде Pin.PULL_UP. Что читает value() при нажатии?',['0','1','Случайное значение','65535'],'Нажатие соединяет пин с GND → логический 0. Отпущена → pull-up даёт 1.'],
+ ['На каких пинах кнопке обязательно нужен внешний резистор 10 kΩ на 3V3?',['GPIO 34–39','GPIO 13 и 14','GPIO 21 и 22','На всех'],'GPIO 34–39 — только входы без внутреннего pull-up. Без внешнего резистора пин «висит» и читает шум.'],
+ ['Какие пины подходят для потенциометра (аналоговый вход ADC1)?',['32–39 (в návode 34)','16 и 17','21 и 22','6–11'],'ADC1 — GPIO 32, 33, 34, 35, 36 (VP), 39 (VN). Они работают всегда, даже с WiFi.'],
+ ['Почему не используют ADC2 (GPIO 4, 12–15, 25–27) для измерения?',['ADC2 не работает, когда включён WiFi','ADC2 только 8-битный','ADC2 — это выходы','ADC2 нет на ESP32'],'ADC2 занимается WiFi-драйвером. Поэтому в návode для аналога только ADC1.'],
+ ['Почему нельзя подключать детали к GPIO 6–11 (CLK, D0–D3, CMD)?',['Они соединены с flash-памятью','Это входы','Это пины питания','Они уже заняты OLED'],'GPIO 6–11 идут на SPI flash модуля. Подключение мешает работе программы.'],
+ ['Что делают пины TX и RX (GPIO 1 и 3)?',['Связь с Thonny по USB — их не трогаем','Это DAC','Это I²C','Это вход питания'],'UART0 — через него Thonny загружает программу и показывает Shell.'],
+ ['На каких пинах у ESP32 настоящий DAC?',['GPIO 25 и 26','GPIO 34 и 35','Любой GPIO','GPIO 21 и 22'],'DAC (аналоговый выход) есть только на GPIO 25 и 26.'],
+ ['Какое разрешение у DAC ESP32 и диапазон для write()?',['8 бит, 0–255','12 бит, 0–4095','16 бит, 0–65535','10 бит, 0–1023'],'DAC 8-битный: 0 → 0 V, 255 → ≈ 3,3 V. dac.write(128) ≈ 1,65 V.'],
+ ['Что возвращает ADC.read_u16()?',['0–65535','0–4095','0–255','Напряжение в вольтах'],'read_u16() всегда масштабирует к 16 битам: 0–65535. read_uv() — в микровольтах.'],
+ ['Какое разрешение у АЦП ESP32 по умолчанию (учебник Gašpar, Ďuďák)?',['12 бит, 0–4095 через read()','8 бит','16 бит','24 бит'],'Аппаратно 12 бит (0–4095); read_u16() растягивает до 0–65535.'],
+ ['Зачем pot.atten(ADC.ATTN_11DB)?',['Диапазон измерения ≈ 0–3,3 V','Чтобы АЦП был быстрее','Чтобы включить pull-up','Чтобы убрать шум WiFi'],'Без затухания (0 dB) вход насыщается около 1 V. 11 dB → весь диапазон 0–3,3 V.'],
+ ['led.duty_u16(32768) — какая яркость?',['Около 50 %','Около 3 %','Максимальная','LED выключен'],'duty_u16: 0 = выкл, 65535 = 100 %. 32768 ≈ половина.'],
+ ['Что такое strieda (duty cycle) PWM?',['Доля времени, когда сигнал в 1: D = τ / T','Частота сигнала','Амплитуда напряжения','Число импульсов в секунду'],'D = τ / T. Соотношение 1:3 (включено:выключено) = 25 %.'],
+ ['PWM 3,3 V со скважностью 50 %. Среднее напряжение?',['1,65 V','3,3 V','0 V','2,5 V'],'U_ср = D × U = 0,5 × 3,3 = 1,65 V.'],
+ ['Почему яркость LED регулируют через PWM, а не напряжением?',['LED нелинеен, PWM быстро включает и выключает — глаз видит среднее','PWM экономит пины','Так требует I²C','Напряжение на GPIO менять нельзя вообще'],'Диод нелинейный. PWM переключает ток с высокой частотой, и глаз видит среднюю яркость (учебник, гл. 6).'],
+ ['Как называются два провода I²C?',['SDA — данные, SCL — такт','TX и RX','MOSI и MISO','VCC и GND'],'I²C: SDA (Synchronous Data) и SCL (Synchronous Clock), оба с pull-up резисторами.'],
+ ['На какие пины подключают SDA и SCL OLED в návode?',['SDA → 21, SCL → 22','SDA → 22, SCL → 21','SDA → 4, SCL → 17','SDA → 34, SCL → 35'],'GPIO 21 и 22 — I²C по умолчанию у ESP32. Чек-лист: «Displej: SDA na 21, SCL na 22, VCC na 3V3».'],
+ ['OSError: [Errno 19] ENODEV при создании дисплея. Самая частая причина?',['Перепутаны SDA и SCL или у дисплея нет питания','Забыли oled.show()','Не тот шрифт','Слишком частое чтение DHT'],'ENODEV = устройство не отвечает на шине: проверь 21/22, 3V3 и GND.'],
+ ['Текст в oled.text() есть, но на экране ничего. Что забыли?',['oled.show()','oled.fill(1)','i2c.scan()','time.sleep(2)'],'fill() и text() пишут в буфер. Только show() переносит буфер на дисплей.'],
+ ['Сколько строк текста помещается на OLED 128×64 шрифтом 8 px?',['8 строк по 16 символов','4 строки по 20 символов','2 строки по 16 символов','16 строк'],'64 / 8 = 8 строк, 128 / 8 = 16 символов. Строка r имеет y = r × 8.'],
+ ['Почему DHT11 нельзя подключить data на GPIO 34?',['DHT передаёт и принимает по одному проводу, а 34 — только вход','34 — пин питания','34 занят OLED','DHT нужен DAC'],'Обмен двунаправленный → нужен обычный I/O пин, в návode GPIO 4.'],
+ ['Что нужно голому 4-ногому DHT11 (не модулю)?',['Pull-up 10 kΩ с DATA на 3V3','Резистор 220 Ω в питании','Конденсатор вместо GND','Ничего'],'У модуля (3 вывода) pull-up уже на плате. Голому датчику нужен внешний 10 kΩ.'],
+ ['Как часто можно читать DHT11 в задачах 3 и 4?',['Не чаще раза в 2 с','Каждые 20 ms','Каждые 200 ms','Только один раз после старта'],'Слишком частое чтение → OSError. Плюс задание прямо требует обновление каждые 2 s.'],
+ ['Почему мигание делают через time.ticks_ms(), а не time.sleep()?',['sleep блокирует программу — кнопки и потенциометр не читаются','sleep не существует в MicroPython','ticks_ms точнее для PWM','Так меньше памяти'],'Пока идёт sleep, цикл стоит. С ticks_diff(teraz, posledne) ≥ 250 цикл крутится дальше.'],
+ ['Зачем условие predtym == 1 and teraz == 0 для кнопки?',['Ловит момент нажатия — одно нажатие считается один раз','Убирает дребезг через резистор','Включает pull-up','Проверяет, подключена ли кнопка'],'Реагируем только на переход 1 → 0, а не на всё время, пока кнопка зажата.'],
+ ['Úloha 1: почему проверку «jas <= 25» ставят перед «jas < 50»?',['Иначе 25 % попадёт в ветку «мигает» и до «постоянно» не дойдёт','Так быстрее работает','Это требование синтаксиса Python','Порядок не важен'],'if/elif проверяются сверху вниз: 25 тоже < 50, поэтому более узкое условие должно быть первым.'],
+ ['У 4-ногой кнопки на макетке сигнал и GND лучше подключать…',['На противоположные по диагонали ножки','На две соседние ножки одной пары','На одну и ту же ножку','Неважно'],'Пары ножек соединены внутри всегда. По диагонали — точно через контакт кнопки.'],
+ ['8-битный преобразователь, FS = 0–5 V. Шаг LSB?',['≈ 20 mV (5 / 255)','≈ 5 mV','≈ 1,2 mV','0,5 V'],'LSB = FS / (2ⁿ − 1) = 5 / 255 ≈ 0,0196 V (учебник, пример 8.2).'],
+ ['Делитель: Vin = 5 V, R1 = R2 = 10 kΩ. Vout?',['2,5 V','5 V','1,65 V','0 V'],'Vout = Vin · R2 / (R1 + R2) = 5 · 10 / 20 = 2,5 V.'],
+ ['Úloha 8: напряжение 2,00 V. В какой зоне и строке оно будет?',['Зона 3, строка 4','Зона 2, строка 5','Зона 4, строка 3','Зона 3, строка 3'],'(2,00 − 0,15) / 0,6 = 3,08 → зона 3; строка = 7 − 3 = 4.'],
+ ['Какие пины влияют на режим старта ESP32 (strapping) и их лучше избегать?',['0, 2, 5, 12, 15','16, 17, 18','21, 22','32, 33'],'GPIO 0, 2, 5, 12, 15 читаются при включении. Деталь на них может сломать загрузку.'],
+ ['На плате один пин 3V3, а питание нужно OLED, DHT и потенциометру. Как правильно?',['Брать 3V3 и GND с пинов платы: несколько проводов к одному пину или через шины (lišty)','Подключить к 5V','Брать 3V3 с GPIO','Использовать EN'],'Питание всегда с пинов 3V3 и GND платы. В návode их выводят на шины макетки (тогда верхнюю и нижнюю шину соединяют проводом), но можно подключать и прямо к пинам.'],
+ ['Синий LED с резистором 220 Ω на 3,3 V. Что будет?',['Почти не светит — нужно ~100 Ω','Сгорит','Светит как красный','Будет мигать'],'У синего LED падение ≈ 3,0 V, на резисторе остаётся 0,3 V. С 220 Ω ток ≈ 1,4 mA. С 100 Ω ≈ 3 mA.'],
+ ['Цветовой код 220 Ω (4 полосы)?',['červená, červená, hnedá','hnedá, čierna, hnedá','oranžová, oranžová, hnedá','hnedá, čierna, oranžová'],'2 – 2 – ×10 = 220 Ω. hnedá, čierna, oranžová = 10 kΩ.'],
+ ['Как ESP32 в лаборатории получает питание и программу?',['По USB-кабелю от компьютера: питание и связь с Thonny','Через пин 3V3 от шины макетки','Проводами на GPIO 1 и 3','Через пин EN'],'USB даёт 5 V (стабилизатор на плате делает 3,3 V) и связь с Thonny: загрузка main.py и вывод print() в Shell.'],
+ ['Что нужно настроить в Thonny перед запуском (návod 1.2)?',['Spustiť → Nastaviť interpreter → MicroPython (ESP32) и COM-порт платы','Interpreter Local Python 3','Только сохранить файл на компьютер','Ничего, Thonny сам всё найдёт'],'Без интерпретатора MicroPython (ESP32) и правильного COM-порта программа на плату не попадёт.'],
+ ['Thonny пишет: ModuleNotFoundError: No module named machine. Почему?',['Выбран Local Python 3 — код запустился на компьютере, а не на ESP32','Не подключён OLED','Неверный пин LED','Нет резистора'],'Модуль machine есть только в MicroPython на плате. Выбери интерпретатор MicroPython (ESP32).'],
+ ['Плату отключили от USB и подключили снова — программа не запустилась. Почему?',['Она не сохранена на плате как main.py','Сгорел LED','Нужно нажать на потенциометр','Так всегда, ESP32 не помнит программы'],'После включения плата сама запускает только main.py с устройства. Иначе — снова Run в Thonny.'],
+ ['Как сохранить программу на реальной плате, чтобы она запускалась сама?',['Сохранить на устройство как main.py','Сохранить как boot.txt','Нажать EN','Сохранить на компьютер'],'Thonny → сохранить на MicroPython device как main.py.'],
+ ['Какой ток течёт через потенциометр 10 kΩ, подключённый к 3,3 V и GND?',['≈ 0,33 mA','≈ 33 mA','≈ 3,3 A','0'],'I = 3,3 V / 10 kΩ = 0,33 mA — поэтому дополнительный резистор не нужен.'],
+ ['Резистор LED можно поставить…',['И перед LED (GPIO → R → A), и после (K → R → GND)','Только перед анодом','Только к 3V3','Параллельно LED'],'В последовательной цепи место резистора не важно, ток одинаковый.'],
+ ['Потенциометр: средний вывод случайно подключили на 3V3, а крайний на GPIO 34. Что покажет?',['При крайнем положении — короткое замыкание, значения неверные','Всё будет работать','Покажет температуру','LED загорится'],'Средний вывод (бежец) — это выход делителя, он идёт на GPIO. Края — на 3V3 и GND.']
+];
+
+
+// ================= STATE =================
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={v:4,rails:false,thonny:{interp:'esp',port:'auto',main:true},task:1,boards:{},hints:true,prog:{wire:{},code:{},quizBest:0,exam:{}},checked:{}};
+const emptyBoard=()=>({comps:[],wires:[{id:'w1',a:'U:board',b:'U:pc',usb:true}],seq:2});
+const B=()=>S.boards[S.task]||(S.boards[S.task]=emptyBoard());
+const compById=id=>B().comps.find(c=>c.id===id);
+let HIST=[];
+function pushHist(){HIST.push({task:S.task,data:JSON.stringify(B())});if(HIST.length>60)HIST.shift();}
+function undo(){for(let i=HIST.length-1;i>=0;i--){if(HIST[i].task===S.task){const h=HIST.splice(i,1)[0];S.boards[S.task]=JSON.parse(h.data);changed();toast('Отменено');return;}}toast('Нечего отменять');}
+
+class UF{constructor(){this.p=new Map();}
+ find(x){if(!this.p.has(x)){this.p.set(x,x);return x;}let r=x;while(this.p.get(r)!==r)r=this.p.get(r);let c=x;while(this.p.get(c)!==r){const n=this.p.get(c);this.p.set(c,r);c=n;}return r;}
+ union(a,b){const ra=this.find(a),rb=this.find(b);if(ra!==rb)this.p.set(ra,rb);}}
+
+function rot(dx,dy,r){switch(r){case 90:return[-dy,dx];case 180:return[-dx,-dy];case 270:return[dy,-dx];default:return[dx,dy];}}
+function termPos(id){
+  if(isUsbT(id))return USBT[id];
+  if(id.startsWith('P:'))return PINS[id];
+  if(id.startsWith('R:')){const[,r,k]=id.split(':');return{x:HX0+k*40,y:RAILY[r]};}
+  const i=id.lastIndexOf('.'),c=compById(id.slice(0,i));if(!c)return null;
+  const o=CT[c.type].terms[id.slice(i+1)];const[dx,dy]=rot(o[0],o[1],c.rot||0);return{x:c.x+dx,y:c.y+dy};
+}
+function termName(id){
+  if(isUsbT(id))return USBT[id].nm;
+  if(id.startsWith('P:')){const p=PINS[id];return p.gpio!=null?gname(p.gpio):p.label;}
+  if(id.startsWith('R:')){const r=RAILS.find(x=>x.id===id.split(':')[1]);return r.nm;}
+  const i=id.lastIndexOf('.'),c=compById(id.slice(0,i));if(!c)return id;
+  return c.name+' · '+CT[c.type].terms[id.slice(i+1)][2];
+}
+const tc=(c,t)=>c.id+'.'+t;
+const hasW=id=>B().wires.some(w=>w.a===id||w.b===id);
+
+// ================= NETLIST =================
+function buildNet(o={}){
+  const b=B(),uf=new UF(),pressed=o.pressed||null;
+  for(const r of RAILS)for(let k=1;k<HOLES;k++)uf.union(`R:${r.id}:0`,`R:${r.id}:${k}`);
+  const g=Object.values(PINS).filter(p=>p.kind==='gnd').map(p=>p.id);g.forEach(x=>uf.union(g[0],x));
+  if(o.btnInternal!==false)for(const c of b.comps)if(c.type==='btn'&&(!o.btnOnly||o.btnOnly===c.id)){uf.union(tc(c,'1l'),tc(c,'1r'));uf.union(tc(c,'2l'),tc(c,'2r'));if(pressed&&pressed.has(c.id))uf.union(tc(c,'1l'),tc(c,'2l'));}
+  for(const w of b.wires)if(!w.usb)uf.union(w.a,w.b);
+  const nets=new Map();
+  const add=id=>{const r=uf.find(id);let n=nets.get(r);if(!n){n={root:r,terms:[],gpios:[],v33:false,gnd:false,v5:false,en:false,rails:[],wires:0};nets.set(r,n);}n.terms.push(id);
+    if(id.startsWith('P:')){const p=PINS[id];if(p.kind==='gnd')n.gnd=true;else if(p.kind==='v33')n.v33=true;else if(p.kind==='v5')n.v5=true;else if(p.kind==='en')n.en=true;else n.gpios.push(p.gpio);}
+    else if(id.startsWith('R:')){const r2=id.split(':')[1];if(!n.rails.includes(r2))n.rails.push(r2);}};
+  Object.keys(PINS).forEach(add);
+  for(const r of RAILS)for(let k=0;k<HOLES;k++)add(`R:${r.id}:${k}`);
+  for(const c of b.comps)for(const t in CT[c.type].terms)add(tc(c,t));
+  for(const w of b.wires){if(w.usb)continue;const n=nets.get(uf.find(w.a));if(n)n.wires++;}
+  return{uf,nets,net:id=>nets.get(uf.find(id))};
+}
+function srcOf(n){if(!n)return null;if((n.v33||n.v5)&&n.gnd)return'short';if(n.v5)return'v5';if(n.v33)return'v33';if(n.gnd)return'gnd';if(n.gpios.length)return'gpio';return null;}
+function resIn(n,skip){const out=[];for(const t of n.terms){const i=t.lastIndexOf('.');if(i<0||t.startsWith('P:')||t.startsWith('R:'))continue;const c=compById(t.slice(0,i));if(c&&c.type==='res'&&c.id!==skip)out.push({c,t:t.slice(i+1)});}return out;}
+// what is on the far side of net n: direct source, or one resistor away
+function side(N,n){
+  const s=srcOf(n);if(s)return{kind:s,gpio:n.gpios[0],res:[],net:n};
+  for(const{c,t}of resIn(n)){const on=N.net(tc(c,t==='1'?'2':'1'));if(on===n)continue;const s2=srcOf(on);if(s2)return{kind:s2,gpio:on.gpios[0],res:[c],net:on};}
+  const dangling=resIn(n).length>0;
+  return{kind:'float',res:[],net:n,dangling};
+}
+const sideTxt=s=>s.kind==='gpio'?gname(s.gpio)+(s.res.length?' через '+s.res[0].name:''):s.kind==='v33'?'3V3'+(s.res.length?' через '+s.res[0].name:''):s.kind==='gnd'?'GND'+(s.res.length?' через '+s.res[0].name:''):s.kind==='v5'?'5V':'никуда (висит в воздухе)';
+function railHint(n){if(n&&n.rails.length&&!srcOf(n)){const r=RAILS.find(x=>x.id===n.rails[0]);return ` Провод идёт на ${r.nm}, но эта шина не соединена с пином ${r.pol==='+'?'3V3':'GND'} платы (или с другой шиной, которая соединена).`;}return'';}
+
+// ================= ANALYSIS =================
+function analyze(){
+  const b=B(),N=buildNet(),items=[],blocks=[];const T=TASKS[S.task];
+  const add=(lvl,title,text,hl=[],fix=null)=>items.push({lvl,title,text,hl,fix});
+  const comps=b.comps;
+  if(!hasUsb())add('err','Плата не подключена по USB к компьютеру','По USB-кабелю ESP32 получает питание (5 V → стабилизатор → 3V3) и связь с Thonny: через него загружается программа и идут print() в Shell. Без USB ничего не светится и программа не запустится. Кабель: порт USB платы → компьютер.',['U:board','U:pc'],{label:'Подключить USB',fn:()=>connectUsb()});
+  // ---- global nets ----
+  const btnLegNets=new Set();for(const c of comps)if(c.type==='btn')for(const t of['1l','2l'])btnLegNets.add(N.net(tc(c,t)));
+  for(const n of N.nets.values()){
+    if(!n.wires)continue;
+    const hl=n.terms.filter(t=>!t.startsWith('R:')||n.terms.indexOf(t)<2);
+    if((n.v33||n.v5)&&n.gnd)add('err','Короткое замыкание: '+(n.v5?'5V':'3V3')+' соединён с GND','Питание замкнуто напрямую на землю. На реальной плате это перегрев и отключение USB. Найди провод, который соединяет + и − (часто это перепутанные GND и 3V3 или шины lišty).',hl);
+    if(n.v33&&n.v5)add('err','3V3 соединён с 5V','Пины питания разных напряжений нельзя соединять.',hl);
+    if(n.en)add('err','Провод на EN','EN — это reset платы. При соединении с GND плата будет постоянно перезагружаться.',hl);
+    if(n.gpios.length>1)add('err','Соединены два GPIO: '+n.gpios.map(gname).join(' и '),'Два пина в одном узле мешают друг другу (если оба выходы — короткое замыкание). У каждой детали свой пин.',hl);
+    if(n.v5&&n.gpios.length)add('err','5 V на '+gname(n.gpios[0]),'Никогда не подавай 5 V на GPIO — ESP32 работает с 3,3 V и может сгореть.',hl);
+    if(n.gpios.length&&(n.gnd||n.v33)&&!btnLegNets.has(n))add('err',gname(n.gpios[0])+' напрямую на '+(n.gnd?'GND':'3V3'),'Пин соединён с питанием без детали. Если это выход — короткое замыкание, если вход — он всегда читает '+(n.gnd?'0':'1')+'.',hl);
+    for(const g of n.gpios){
+      if(FLASH.includes(g))add('err',gname(g)+' — это flash','GPIO 6–11 (CLK, D0–D3, CMD) соединены с flash-памятью модуля. Подключение сюда ломает работу платы. Перенеси провод.',[GPIO2PIN[g]]);
+      else if(UART.includes(g))add('err',gname(g)+' — это UART для Thonny','TX и RX служат для загрузки программы по USB. Деталь на них мешает загрузке.',[GPIO2PIN[g]]);
+      else if(STRAP.includes(g))add('warn',gname(g)+' — strapping-пин','GPIO 0, 2, 5, 12, 15 определяют режим старта платы. Работать может, но лучше взять пин из návodu.',[GPIO2PIN[g]]);
+    }
+  }
+  // ---- LEDs ----
+  const resUse=new Map();
+  for(const c of comps.filter(c=>c.type==='led')){
+    const nA=N.net(tc(c,'A')),nK=N.net(tc(c,'K')),nm=c.name,blk={type:'led',c,ok:false,gpio:null,res:[]};blocks.push(blk);
+    if(!hasW(tc(c,'A'))&&!hasW(tc(c,'K'))){add('err',nm+' не подключён','Цепь LED: GPIO → резистор 220 Ω → A (длинная ножка), K (короткая) → GND.',[c.id]);continue;}
+    if(nA===nK){add('err',nm+': A и K в одном узле','Ножки LED замкнуты между собой — он никогда не загорится.',[c.id]);continue;}
+    const a=side(N,nA),k=side(N,nK),res=[...a.res,...k.res];blk.res=res;res.forEach(r=>resUse.set(r.id,(resUse.get(r.id)||[]).concat(c)));
+    if(a.kind==='gpio'&&k.kind==='gnd'){
+      blk.gpio=a.gpio;
+      if(!canOut(a.gpio)){add('err',nm+' на '+gname(a.gpio)+' не будет работать',INONLY.includes(a.gpio)?'GPIO 34–39 — только входы, они не могут выдавать ток на LED. Возьми GPIO 16 или 17.':'Этот пин нельзя использовать как выход. Возьми GPIO 16 или 17.',[c.id,GPIO2PIN[a.gpio]]);continue;}
+      if(!res.length){blk.noRes=true;add('err',nm+' без резистора','Сейчас '+gname(a.gpio)+' → LED → GND напрямую: ток ничем не ограничен, LED и пин перегружаются. Вставь резистор 220 Ω последовательно (между GPIO и анодом или между катодом и GND).',[c.id]);continue;}
+      const R=res.reduce((s,r)=>s+(r.val||220),0);blk.R=R;
+      if(R<100)add('err',nm+': слишком маленький резистор','Ток больше 13 mA. Для красного LED ставь 220 Ω.',[c.id,...res.map(r=>r.id)]);
+      else if(R<220)add('warn',nm+': '+rtxt(R)+' — многовато тока','Около 13 mA. Работает, но в návode 220 Ω (≈ 6 mA). 100 Ω нужен синему или белому LED.',[...res.map(r=>r.id)]);
+      else if(R>2000){add('err',nm+': резистор '+rtxt(R)+' слишком большой','Ток (3,3 − 2,0) / '+R+' Ω ≈ '+(1.3/R*1000).toFixed(2)+' mA — LED практически не светится. Нужен 220 Ω (červená, červená, hnedá).',[...res.map(r=>r.id)]);blk.dim=true;}
+      else if(R>220)add('info',nm+': '+rtxt(R),'Будет работать, только светить слабее. В návode 220 Ω.',[...res.map(r=>r.id)]);
+      if(!blk.dim)blk.ok=true;
+    }else if(a.kind==='v33'&&k.kind==='gpio'){
+      blk.gpio=k.gpio;
+      add('err',nm+': подключён 3V3 → LED → GPIO','Так LED работает наоборот: value(1) его гасит, value(0) зажигает, а яркость PWM инвертирована. В návode: GPIO → 220 Ω → A, K → GND.',[c.id]);
+    }else if(a.kind==='gnd'&&k.kind==='gpio'){
+      blk.reversed=true;
+      add('err',nm+' перевёрнут','Анод A (длинная ножка) должен смотреть к GPIO через резистор, катод K (короткая) — к GND. Сейчас наоборот, ток не идёт — LED не светит.',[c.id],{label:'Перевернуть LED',fn:()=>swapTerms(tc(c,'A'),tc(c,'K'))});
+    }else if(a.kind==='v33'&&k.kind==='gnd'){
+      blk.always=res.length>0;
+      add('err',nm+': анод на 3V3, а не на GPIO','LED будет светить всегда, программа им не управляет. Перенеси этот провод с 3V3 на GPIO (в návode 16 или 17).',[c.id]);
+    }else if(a.kind==='gpio'){
+      blk.gpio=a.gpio;
+      add('err',nm+': катод K не на GND','Катод сейчас идёт '+sideTxt(k)+'. Цепь не замкнута — LED не светит. Подключи K к пину GND платы'+(S.rails?' (или к − шине)':'')+'.'+railHint(k.net),[c.id]);
+    }else if(k.kind==='gnd'){
+      add('err',nm+': анод A никуда не ведёт','Катод на GND есть, а анод не соединён с GPIO. Цепь: GPIO → 220 Ω → A.'+(a.dangling?' Резистор есть, но его второй вывод висит в воздухе.':''),[c.id]);
+    }else add('err',nm+': неправильная цепь','Нужно: GPIO → 220 Ω → A, K → GND. Сейчас A → '+sideTxt(a)+', K → '+sideTxt(k)+'.'+railHint(a.net)+railHint(k.net),[c.id]);
+  }
+  for(const[id,ls]of resUse)if(ls.length>1){const r=compById(id);add('warn','Один резистор на несколько LED',r.name+' общий для '+ls.map(l=>l.name).join(' и ')+'. В návode у каждого LED свой резистор 220 Ω, иначе яркость зависит от другого LED.',[id]);}
+  // ---- buttons ----
+  for(const c of comps.filter(c=>c.type==='btn')){
+    const nm=c.name,blk={type:'btn',c,ok:false,gpio:null};blocks.push(blk);
+    const legs=['1l','1r','2l','2r'];
+    if(!legs.some(l=>hasW(tc(c,l)))){add('err',nm+' не подключено','Кнопка: один вывод на GPIO, вывод по диагонали — на GND.',[c.id]);continue;}
+    const NB=buildNet({btnOnly:c.id}),p1=NB.net(tc(c,'1l')),p2=NB.net(tc(c,'2l'));
+    if(p1===p2){add('err',nm+': пары ножек замкнуты проводом','Ножки 1 и 2 соединены — кнопка всегда «нажата».',[c.id]);continue;}
+    const bad=[p1,p2].find(n=>n.gpios.length&&(n.gnd||n.v33));
+    if(bad){
+      const pair=bad===p1?['1l','1r']:['2l','2r'];blk.gpio=bad.gpios[0];blk.stuck=true;
+      add('err',nm+': сигнал и GND на одной паре ножек','Ножки '+pair.map(p=>p[0]+'.'+p[1]).join(' и ')+' внутри кнопки соединены всегда. Поэтому '+gname(bad.gpios[0])+' всё время на GND — кнопка «нажата» постоянно (читает 0). Подключай сигнал и GND по диагонали.',[c.id],{label:'Перенести GND по диагонали',fn:()=>fixBtnSide(c,pair)});
+      continue;
+    }
+    const gp=p1.gpios.length?p1:p2.gpios.length?p2:null,other=gp===p1?p2:p1;
+    if(!gp){add('err',nm+' не подключено к GPIO','Один вывод кнопки должен идти на GPIO (в návode 13'+(S.task===1?' и 14':'')+').'+(p1.gnd||p2.gnd?' GND уже есть.':''),[c.id]);continue;}
+    const g=gp.gpios[0];blk.gpio=g;
+    if(!canIn(g)){add('err',nm+': '+gname(g)+' нельзя','Этот пин занят системой. Возьми GPIO 13 или 14.',[c.id]);continue;}
+    if(other.gnd){
+      if(INONLY.includes(g)){
+        const pu=resIn(gp).some(({c:r,t})=>{const on=NB.net(tc(r,t==='1'?'2':'1'));return on.v33&&r.val>=4700&&r.val<=10000;});
+        if(!pu){add('err',nm+' на '+gname(g)+' без pull-up','GPIO 34–39 не имеют внутреннего pull-up: пин «висит» и читает случайные 0/1. Нужен резистор 10 kΩ с пина на 3V3 — или возьми GPIO 13/14.',[c.id]);blk.float=true;continue;}
+        add('info',nm+': внешний pull-up 10 kΩ','Правильно для GPIO 34–39. В коде тогда Pin('+g+', Pin.IN) без PULL_UP.',[c.id]);blk.ext=true;
+      }
+      blk.ok=true;
+    }else if(other.v33)add('err',nm+' замыкает на 3V3, а не на GND','С Pin.PULL_UP из návodu пин и так в 1 — нажатие ничего не изменит. Второй вывод (по диагонали) подключи на GND.'+railHint(other),[c.id]);
+    else add('err',nm+': второй вывод не на GND','Нажатие должно соединять '+gname(g)+' с GND. Подключи ножку по диагонали к пину GND.'+railHint(other),[c.id]);
+  }
+  // ---- potentiometers ----
+  for(const c of comps.filter(c=>c.type==='pot')){
+    const nm=c.name,blk={type:'pot',c,ok:false,gpio:null};blocks.push(blk);
+    if(!['E1','W','E2'].some(t=>hasW(tc(c,t)))){add('err',nm+' не подключён','Крайние выводы → 3V3 и GND, средний (бегунок) → GPIO 34.',[c.id]);continue;}
+    const e1=N.net(tc(c,'E1')),w=N.net(tc(c,'W')),e2=N.net(tc(c,'E2'));
+    const k1=srcOf(e1),kw=srcOf(w),k2=srcOf(e2);let bad=false;
+    if(kw==='v33'||kw==='gnd'||kw==='v5'){bad=true;const end=k1==='gpio'?'E1':k2==='gpio'?'E2':null;
+      add('err',nm+': средний вывод на '+(kw==='gnd'?'GND':kw==='v5'?'5V':'3V3'),'Средний вывод (бегунок) — это выход делителя, он идёт на GPIO 34. На 3V3/GND должны быть крайние выводы.',[c.id],end?{label:'Поменять средний и крайний',fn:()=>swapTerms(tc(c,'W'),tc(c,end))}:null);}
+    else if(kw!=='gpio'){bad=true;add('err',nm+': бегунок не на GPIO','Средний вывод должен идти на аналоговый вход GPIO 34.',[c.id]);}
+    else{const g=w.gpios[0];blk.gpio=g;
+      if(!isADC(g)){bad=true;add('err',gname(g)+' — не аналоговый вход',nm+' нужен вход АЦП. Используй ADC1: GPIO 32–39, в návode GPIO 34.',[c.id,GPIO2PIN[g]]);}
+      else if(ADC2.includes(g))add('warn',nm+' на ADC2 ('+gname(g)+')','ADC2 не работает при включённом WiFi. Работать будет, но в návode GPIO 34 (ADC1).',[GPIO2PIN[g]]);}
+    if(!bad){
+      if(k1==='gpio'||k2==='gpio'){bad=true;add('err',nm+': крайний вывод на GPIO','Крайние выводы — на 3V3 и GND, на GPIO только средний.',[c.id]);}
+      else if(k1==='v5'||k2==='v5'){bad=true;add('err',nm+' на 5V','С 5 V на бегунке будет до 5 V — это сожжёт вход GPIO. Крайний вывод на 3V3.',[c.id]);}
+      else{const has3=k1==='v33'||k2==='v33',hasG=k1==='gnd'||k2==='gnd';
+        if(k1&&k1===k2){bad=true;add('err',nm+': оба края на '+(k1==='gnd'?'GND':'3V3'),'Напряжение на бегунке всегда '+(k1==='gnd'?'0 V':'3,3 V')+' — поворот ничего не меняет. Один край на 3V3, другой на GND.',[c.id]);}
+        else{if(!has3){bad=true;add('err',nm+': нет 3V3','Потенциометр будет показывать всегда 0. Один крайний вывод подключи к пину 3V3.'+railHint(k1?e2:e1),[c.id]);}
+             if(!hasG){bad=true;add('err',nm+': нет GND','Потенциометр будет показывать всегда максимум. Один крайний вывод на GND.'+railHint(k1?e2:e1),[c.id]);}}
+      }
+    }
+    blk.ok=!bad;blk.rev=k1==='v33';
+  }
+  // ---- DHT ----
+  for(const c of comps.filter(c=>c.type==='dht')){
+    const nm=c.name,blk={type:'dht',c,ok:false,gpio:null};blocks.push(blk);let bad=false;
+    const o=N.net(tc(c,'out')),v=N.net(tc(c,'vcc')),g=N.net(tc(c,'gnd'));const kO=srcOf(o),kV=srcOf(v),kG=srcOf(g);
+    if(!['out','vcc','gnd'].some(t=>hasW(tc(c,t)))){add('err',nm+' не подключён','out → GPIO 4, + → 3V3, − → GND.',[c.id]);continue;}
+    if(kV==='gnd'&&kG==='v33'){bad=true;add('err',nm+': питание перепутано','+ на GND, а − на 3V3 — переполюсовка, датчик может сгореть.',[c.id],{label:'Поменять + и −',fn:()=>swapTerms(tc(c,'vcc'),tc(c,'gnd'))});}
+    else{
+      if(kV==='v5'){bad=true;add('err',nm+': + на 5V','Pull-up на модуле подтянет линию данных к 5 V — это попадёт на GPIO. Подключи + к 3V3.',[c.id]);}
+      else if(kV!=='v33'){bad=true;add('err',nm+': + не на 3V3','Датчик без питания не отвечает → OSError, на дисплее «Chyba senzora».'+railHint(v),[c.id]);}
+      if(kG!=='gnd'){bad=true;add('err',nm+': − не на GND','Без земли датчик не работает.'+railHint(g),[c.id]);}
+    }
+    if(kO!=='gpio'){bad=true;add('err',nm+': out не на GPIO','Вывод данных out подключи к GPIO 4.'+(kO==='v33'||kO==='gnd'?' Сейчас он на питании.':''),[c.id]);}
+    else{const gp=o.gpios[0];blk.gpio=gp;
+      if(INONLY.includes(gp)){bad=true;add('err',nm+' на '+gname(gp)+' не будет работать','DHT передаёт и принимает данные по одному проводу, а GPIO 34–39 — только входы. Нужен обычный I/O пин — GPIO 4.',[c.id,GPIO2PIN[gp]]);}
+      else if(!canOut(gp))bad=true;}
+    blk.ok=!bad;
+  }
+  // ---- OLED ----
+  for(const c of comps.filter(c=>c.type==='oled')){
+    const nm=c.name,blk={type:'oled',c,ok:false};blocks.push(blk);let bad=false;
+    if(!['GND','VCC','SCL','SDA'].some(t=>hasW(tc(c,t)))){add('err',nm+' не подключён','GND → GND, VCC → 3V3, SCL → GPIO 22, SDA → GPIO 21.',[c.id]);continue;}
+    const nG=N.net(tc(c,'GND')),nV=N.net(tc(c,'VCC')),nC=N.net(tc(c,'SCL')),nD=N.net(tc(c,'SDA'));const kV=srcOf(nV),kG=srcOf(nG);
+    if(kV==='gnd'&&kG==='v33'){bad=true;add('err',nm+': VCC и GND перепутаны','Переполюсовка питания дисплея.',[c.id],{label:'Поменять VCC и GND',fn:()=>swapTerms(tc(c,'VCC'),tc(c,'GND'))});}
+    else{
+      if(kV==='v5')add('warn',nm+': VCC на 5V','Многие модули это выдерживают, но в návode VCC на 3V3.',[c.id]);
+      else if(kV!=='v33'){bad=true;add('err',nm+': VCC не на 3V3','Дисплей без питания → OSError: [Errno 19] ENODEV.'+railHint(nV),[c.id]);}
+      if(kG!=='gnd'){bad=true;add('err',nm+': GND не подключён','Без земли дисплей не работает.'+railHint(nG),[c.id]);}
+    }
+    const sda=nD.gpios[0],scl=nC.gpios[0];blk.sda=sda;blk.scl=scl;
+    if(sda===22&&scl===21){bad=true;add('err',nm+': SDA и SCL перепутаны','SDA должен быть на GPIO 21, SCL на GPIO 22. Иначе при старте: OSError: [Errno 19] ENODEV.',[c.id],{label:'Поменять SDA и SCL',fn:()=>swapTerms(tc(c,'SDA'),tc(c,'SCL'))});}
+    else{
+      if(sda!==21){bad=true;add('err',nm+': SDA не на GPIO 21','SDA (данные I²C) → GPIO 21'+(sda!=null?', сейчас '+gname(sda):', сейчас не подключён')+'. Код из návodu: I2C(0, sda=Pin(21), scl=Pin(22)).',[c.id]);}
+      if(scl!==22){bad=true;add('err',nm+': SCL не на GPIO 22','SCL (такт I²C) → GPIO 22'+(scl!=null?', сейчас '+gname(scl):', сейчас не подключён')+'.',[c.id]);}
+    }
+    blk.ok=!bad;
+  }
+  // ---- probe ----
+  for(const c of comps.filter(c=>c.type==='probe')){
+    const nm=c.name,blk={type:'probe',c,ok:false,gpio:null};blocks.push(blk);
+    const p=N.net(tc(c,'p')),g=N.net(tc(c,'g'));const gp=p.gpios[0];blk.gpio=gp;
+    if(gp==null)add('err',nm+': щуп не на выходе DAC','Щуп (+) подключи к GPIO 25 — это выход DAC.',[c.id]);
+    else if(!DACP.includes(gp))add('err',nm+' на '+gname(gp),'DAC (аналоговый выход) есть только на GPIO 25 и 26. На этом пине сигнала не будет.',[c.id,GPIO2PIN[gp]]);
+    else{blk.ok=true;if(gp===26)add('warn',nm+' на GPIO 26','Это тоже DAC — сработает, если в коде DAC(Pin(26)). В návode GPIO 25.',[c.id]);}
+    if(!g.gnd)add('warn',nm+': земля щупа не на GND','Без общей земли осциллограф покажет мусор. Зажим (−) на GND.',[c.id]);
+  }
+  // ---- resistors ----
+  for(const c of comps.filter(c=>c.type==='res')){
+    const a=N.net(tc(c,'1')),z=N.net(tc(c,'2'));
+    if(!hasW(tc(c,'1'))&&!hasW(tc(c,'2'))){add('warn',c.name+' не подключён','Лишний резистор — убери его или поставь в цепь LED.',[c.id]);continue;}
+    if(a===z)add('warn',c.name+' закорочен','Оба вывода в одном узле — резистор не работает, ток идёт мимо него.',[c.id]);
+    else if(!resUse.has(c.id)&&!blocks.some(bk=>bk.ext))add('warn',c.name+' ни к чему не относится','Резистор в návode нужен только последовательно с LED (и 10 kΩ pull-up для GPIO 34–39).',[c.id]);
+  }
+  // ---- task requirements ----
+  for(const ty of['led','btn','pot','dht','oled','probe']){
+    const need=T.need[ty]||0,have=comps.filter(c=>c.type===ty).length;
+    if(have<need)add('err','Не хватает: '+TNAME[ty]+(need-have>1?' ×'+(need-have):''),'В úlohe '+S.task+' нужно '+need+' × '+TNAME[ty]+'. Добавь из панели сверху.');
+    if(have>need)add('warn','Лишнее: '+TNAME[ty]+(need?' (нужно '+need+')':''),'Это не требуется в úlohe '+S.task+'. На экзамене лишние детали только путают.',comps.filter(c=>c.type===ty).slice(need).map(c=>c.id));
+  }
+  // ---- roles & pins vs code ----
+  const R=roles(blocks);const std=T.pins;const used=new Map();
+  const note=(role,blk,nmr,stdPin,codeTxt)=>{if(!blk||blk.gpio==null)return;used.set(blk.gpio,(used.get(blk.gpio)||[]).concat(nmr));
+    if(stdPin!=null&&blk.gpio!==stdPin&&blk.ok)add('warn',nmr+' на '+gname(blk.gpio)+' вместо GPIO '+stdPin,'Физически работает, но в návode GPIO '+stdPin+'. Тогда в коде: '+codeTxt.replace('#',blk.gpio)+'. Симуляция подстроит код под твою схему.',[blk.c.id]);};
+  note('main',R.main,'Hlavná LED',std.main,'PWM(Pin(#), freq=1000)');
+  note('aux',R.aux,S.task===3||S.task===4?'Výstražná LED':'Pomocná LED',std.aux,'Pin(#, Pin.OUT)');
+  note('up',R.up,S.task===5?'Tlačidlo':'Tlačidlo NAHOR',std.up,'Pin(#, Pin.IN, Pin.PULL_UP)');
+  note('down',R.down,'Tlačidlo NADOL',std.down,'Pin(#, Pin.IN, Pin.PULL_UP)');
+  note('pot',R.pot,'Potenciometer',std.pot,'ADC(Pin(#))');
+  note('dht',R.dht,'DHT11',std.dht,'dht.DHT11(Pin(#))');
+  for(const[g,ls]of used)if(ls.length>1)add('err',gname(g)+' используется дважды',ls.join(' и ')+' на одном пине — программа не сможет управлять ими отдельно.',[GPIO2PIN[g]]);
+  const errs=items.filter(i=>i.lvl==='err').length,warns=items.filter(i=>i.lvl==='warn').length;
+  const order={err:0,warn:1,info:2,ok:3};items.sort((a,b)=>order[a.lvl]-order[b.lvl]);
+  return{items,blocks,errs,warns,roles:R};
+}
+function roles(blocks){
+  const T=TASKS[S.task],st=T.pins,pick=(ty,pref,excl)=>{const ls=blocks.filter(b=>b.type===ty&&b!==excl&&b.gpio!=null);return ls.find(b=>b.gpio===pref)||ls[0]||null;};
+  const two=(ty,k1,k2)=>{const ls=blocks.filter(b=>b.type===ty&&b.gpio!=null);let a=ls.find(b=>b.gpio===st[k1])||null,z=ls.find(b=>b.gpio===st[k2]&&b!==a)||null;const rest=ls.filter(b=>b!==a&&b!==z);if(!a)a=rest.shift()||null;if(!z)z=rest.shift()||null;r[k1]=a;r[k2]=z;};
+  const r={};
+  if((T.need.led||0)>=2)two('led','main','aux');
+  else if(T.need.led)r.aux=pick('led',st.aux);
+  if((T.need.btn||0)>=2)two('btn','up','down');
+  else if(T.need.btn)r.up=pick('btn',st.up);
+  if(T.need.pot)r.pot=pick('pot',st.pot);
+  if(T.need.dht)r.dht=pick('dht',st.dht);
+  if(T.need.probe)r.probe=pick('probe',st.dac);
+  return r;
+}
+// pins the program is "compiled" with: wired pin if valid for the role, else návod pin
+function codePins(R){
+  const st=TASKS[S.task].pins,c={...st};
+  if(R.main&&canOut(R.main.gpio))c.main=R.main.gpio;
+  if(R.aux&&canOut(R.aux.gpio))c.aux=R.aux.gpio;
+  if(R.up&&canIn(R.up.gpio))c.up=R.up.gpio;
+  if(R.down&&canIn(R.down.gpio))c.down=R.down.gpio;
+  if(R.pot&&isADC(R.pot.gpio))c.pot=R.pot.gpio;
+  if(R.dht&&canOut(R.dht.gpio))c.dht=R.dht.gpio;
+  if(R.probe&&DACP.includes(R.probe.gpio))c.dac=R.probe.gpio;
+  c.extUp=!!(R.up&&R.up.ext);c.extDown=!!(R.down&&R.down.ext);
+  return c;
+}
+
+// ================= EDIT OPS =================
+function swapTerms(x,y){pushHist();for(const w of B().wires){for(const k of['a','b']){if(w[k]===x)w[k]=y;else if(w[k]===y)w[k]=x;}}changed();}
+function fixBtnSide(c,pair){
+  const N0=buildNet({btnInternal:false});pushHist();let moved=false;
+  for(const leg of pair)for(const w of B().wires){const id=tc(c,leg);if(w.a!==id&&w.b!==id)continue;const other=w.a===id?w.b:w.a,on=N0.net(other);
+    if(!moved&&(on.gnd||on.v33||on.rails.length&&!on.gpios.length)){if(w.a===id)w.a=tc(c,DIAGMAP[leg]);else w.b=tc(c,DIAGMAP[leg]);moved=true;}}
+  if(!moved)HIST.pop();changed();
+}
+const DIAGMAP={'1l':'2r','1r':'2l','2l':'1r','2r':'1l'};
+const hasUsb=()=>B().wires.some(w=>w.usb);
+function connectUsb(){if(hasUsb()){toast('USB уже подключён');return;}pushHist();const bw=B();bw.wires.push({id:'w'+(bw.seq++),a:'U:board',b:'U:pc',usb:true});lastMsg='USB-кабель подключён: <b>плата ↔ компьютер</b>';changed();}
+function normWires(b){for(const w of b.wires)if(isUsbT(w.a)||isUsbT(w.b))w.usb=true;}
+function addWire(a,b){
+  if(a===b)return;
+  if(isUsbT(a)||isUsbT(b)){if(isUsbT(a)&&isUsbT(b)){connectUsb();}else toast('USB-кабель идёт только от USB платы к компьютеру');return;}const bw=B();if(bw.wires.some(w=>(w.a===a&&w.b===b)||(w.a===b&&w.b===a))){toast('Такой провод уже есть');return;}
+  const ca=a.slice(0,a.lastIndexOf('.')),cb=b.slice(0,b.lastIndexOf('.'));
+  if(!a.startsWith('P:')&&!a.startsWith('R:')&&ca===cb&&compById(ca)?.type!=='btn'){toast('Провод между выводами одной детали замкнёт её');}
+  pushHist();bw.wires.push({id:'w'+(bw.seq++),a,b,col:WCOL[bw.seq%WCOL.length]});changed();
+}
+const WCOL=['#2f6fed','#f08c00','#2b9a66','#8e44d9','#d9a400','#00a3a3','#e8590c','#c2255c'];
+function addComp(type,o={}){
+  const bw=B();pushHist();
+  const spots=[];for(const y of[170,600])for(const x of[170,300,430,560,690,820])spots.push([x,y]);
+  const free=spots.find(([x,y])=>!bw.comps.some(c=>Math.hypot(c.x-x,c.y-y)<95))||[500,600];
+  const n=bw.comps.filter(c=>c.type===type).length+1;
+  const c={id:'c'+(bw.seq++),type,x:free[0],y:free[1],rot:type==='res'?90:0,...o};
+  if(type==='res'&&!c.val)c.val=220;
+  bw.comps.push(c);nameComps();sel={kind:'comp',id:c.id};changed();
+  return c;
+}
+function nameComps(){const cnt={};for(const c of B().comps){cnt[c.type]=(cnt[c.type]||0)+1;const one=['dht','oled','probe'].includes(c.type);c.name=CT[c.type].pre+(one&&cnt[c.type]===1?'':cnt[c.type]);}}
+function delComp(id){pushHist();const bw=B();bw.comps=bw.comps.filter(c=>c.id!==id);bw.wires=bw.wires.filter(w=>!w.a.startsWith(id+'.')&&!w.b.startsWith(id+'.'));nameComps();sel=null;changed();}
+function delWire(id){pushHist();B().wires=B().wires.filter(w=>w.id!==id);sel=null;changed();}
+function loadBoard(data,assisted){pushHist();S.boards[S.task]={...JSON.parse(JSON.stringify(data)),assisted:!!assisted};normWires(S.boards[S.task]);nameComps();sel=null;pend=null;changed();}
+
+// ================= RAILS → DIRECT =================
+function withBoard(b,fn){const prev=S.boards[S.task];S.boards[S.task]=b;try{return fn();}finally{S.boards[S.task]=prev;}}
+function stripRails(b){
+  return withBoard(b,()=>{
+    const N=buildNet(),GNDS=['P:t0','P:t6','P:b13'],out=[],seen=new Set();
+    const near=x=>{const p=termPos(x)||{x:500,y:400};return GNDS.slice().sort((a,c)=>Math.hypot(PINS[a].x-p.x,PINS[a].y-p.y)-Math.hypot(PINS[c].x-p.x,PINS[c].y-p.y))[0];};
+    for(const w of b.wires){
+      const ra=w.a.startsWith('R:'),rb=w.b.startsWith('R:');
+      if(!ra&&!rb){out.push(w);continue;}
+      if(ra&&rb)continue;
+      const rail=ra?w.a:w.b,x=ra?w.b:w.a;
+      if(x.startsWith('P:'))continue;
+      const n=N.net(rail),pol=RAILS.find(r=>r.id===rail.split(':')[1]).pol;
+      const toGnd=n.gnd&&!n.v33?true:n.v33&&!n.gnd?false:pol==='−';
+      const a=toGnd?near(x):'P:b0',key=a+'|'+x;if(seen.has(key))continue;seen.add(key);
+      out.push({...w,a,b:x});
+    }
+    b.wires=out;return b;
+  });
+}
+function setRails(on){S.rails=on;if(!on){for(const k of Object.keys(S.boards)){const prev=S.task;S.task=+k;stripRails(S.boards[k]);S.task=prev;}}lastAna=null;changed();renderCard();}
+// ================= FAULTS =================
+const FAULTS=[
+ {id:'ledRev',ok:b=>b.comps.some(c=>c.type==='led'),run:b=>{const L=pickR(b.comps.filter(c=>c.type==='led'));swapIn(b,tc(L,'A'),tc(L,'K'));}},
+ {id:'noRes',ok:b=>b.comps.some(c=>c.type==='res'),run:b=>{const r=pickR(b.comps.filter(c=>c.type==='res'));const ends=b.wires.filter(w=>w.a.startsWith(r.id+'.')||w.b.startsWith(r.id+'.')).map(w=>w.a.startsWith(r.id+'.')?w.b:w.a);b.wires=b.wires.filter(w=>!w.a.startsWith(r.id+'.')&&!w.b.startsWith(r.id+'.'));b.comps=b.comps.filter(c=>c!==r);if(ends.length===2)b.wires.push({id:'wf1',a:ends[0],b:ends[1],col:'#2f6fed'});}},
+ {id:'res10k',ok:b=>b.comps.some(c=>c.type==='res'),run:b=>{pickR(b.comps.filter(c=>c.type==='res')).val=10000;}},
+ {id:'btnSide',ok:b=>b.comps.some(c=>c.type==='btn'),run:b=>{const k=pickR(b.comps.filter(c=>c.type==='btn'));for(const w of b.wires){if(w.a===tc(k,'2r'))w.a=tc(k,'1r');if(w.b===tc(k,'2r'))w.b=tc(k,'1r');}}},
+ {id:'potSwap',ok:b=>b.comps.some(c=>c.type==='pot'),run:b=>{const p=b.comps.find(c=>c.type==='pot');swapIn(b,tc(p,'W'),tc(p,'E2'));}},
+ {id:'potPin',ok:b=>b.comps.some(c=>c.type==='pot'),run:b=>{moveEnd(b,'P:b4','P:t8');}},
+ {id:'oledSwap',ok:b=>b.comps.some(c=>c.type==='oled'),run:b=>{const o=b.comps.find(c=>c.type==='oled');swapIn(b,tc(o,'SDA'),tc(o,'SCL'));}},
+ {id:'noPower',ok:b=>b.wires.some(w=>w.a==='P:b0'),run:b=>{b.wires=b.wires.filter(w=>w.a!=='P:b0');}},
+ {id:'railLink',ok:b=>b.wires.some(w=>w.a==='R:BP:0'),run:b=>{b.wires=b.wires.filter(w=>w.a!=='R:BP:0');}},
+ {id:'topGnd',ok:b=>b.wires.some(w=>w.a==='P:t6'),run:b=>{b.wires=b.wires.filter(w=>w.a!=='P:t6');}},
+ {id:'ledPin',ok:b=>b.wires.some(w=>w.a==='P:t10'),run:b=>{moveEnd(b,'P:t10','P:b5');}},
+ {id:'dhtPin',ok:b=>b.comps.some(c=>c.type==='dht'),run:b=>{moveEnd(b,'P:t12','P:b2');}},
+ {id:'dhtRev',ok:b=>b.comps.some(c=>c.type==='dht'),run:b=>{const d=b.comps.find(c=>c.type==='dht');swapIn(b,tc(d,'vcc'),tc(d,'gnd'));}},
+ {id:'probePin',ok:b=>b.comps.some(c=>c.type==='probe'),run:b=>{moveEnd(b,'P:b8','P:b10');}},
+ {id:'noUsb',ok:b=>b.wires.some(w=>w.usb),run:b=>{b.wires=b.wires.filter(w=>!w.usb);}},
+ {id:'btnPin',ok:b=>b.wires.some(w=>w.a==='P:b14'),run:b=>{moveEnd(b,'P:b14','P:b3');}}
+];
+const pickR=a=>a[Math.floor(Math.random()*a.length)];
+function swapIn(b,x,y){for(const w of b.wires)for(const k of['a','b']){if(w[k]===x)w[k]=y;else if(w[k]===y)w[k]=x;}}
+function moveEnd(b,from,to){for(const w of b.wires)for(const k of['a','b'])if(w[k]===from)w[k]=to;}
+function makeFault(t,n){
+  const b=REF(t);const list=FAULTS.filter(f=>f.ok(b)).sort(()=>Math.random()-.5);const done=[];
+  for(const f of list){if(done.length>=n)break;if(done.some(d=>(d==='ledRev'||d==='noRes'||d==='res10k')&&(f.id==='ledRev'||f.id==='noRes'||f.id==='res10k')))continue;if(done.includes('potSwap')&&f.id==='potPin'||done.includes('potPin')&&f.id==='potSwap')continue;f.run(b);done.push(f.id);}
+  b.wires.forEach((w,i)=>{w.id='w'+(i+1);w.col=WCOL[i%WCOL.length];});b.seq=Math.max(b.seq,b.wires.length+b.comps.length+5);
+  return{b,done};
+}
+
+
+// ================= RENDER WORKSPACE =================
+const svg=$('#ws'),bench=$('#bench');
+let sel=null,pend=null,lastAna=null,lastMsg='',ZOOM=1,exam=null;
+const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c;};
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600);}
+
+function wpath(p,q){const dy=q.y-p.y,dx=q.x-p.x,k=Math.max(28,Math.min(130,Math.abs(dy)*.5+Math.abs(dx)*.12)),s=dy>=0?1:-1;return`M${p.x},${p.y} C${p.x},${p.y+s*k} ${q.x},${q.y-s*k} ${q.x},${q.y}`;}
+function wireColor(w,N){const s=srcOf(N.net(w.a));return s==='v33'||s==='v5'?'#e03131':s==='gnd'?'var(--gndw)':(w.col||'#2f6fed');}
+function compBox(c){const[x,y,w,h]=CT[c.type].box;const pts=[[x,y],[x+w,y],[x,y+h],[x+w,y+h]].map(([a,b])=>rot(a,b,c.rot||0));const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);return{x:c.x+Math.min(...xs),y:c.y+Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)};}
+
+function compSVG(c){
+  const r=c.rot||0,hint=S.hints&&!exam;
+  const L=(x,y,t,cls='tlab',an='middle')=>`<text class="${cls}" text-anchor="${an}" transform="translate(${x} ${y}) rotate(${-r})">${esc(t)}</text>`;
+  let g='';
+  if(c.type==='led'){
+    g=`<line x1="0" y1="-34" x2="0" y2="-12" stroke="#8a9399" stroke-width="3"/><line x1="0" y1="12" x2="0" y2="36" stroke="#8a9399" stroke-width="3"/>
+    <circle id="glow-${c.id}" r="34" fill="url(#glow)" opacity="0"/>
+    <path id="dome-${c.id}" d="M-10.6,-10.6 A15,15 0 1 0 10.6,-10.6 Z" fill="#c92a2a" stroke="#7a1414" stroke-width="2"/>
+    <ellipse cx="-5" cy="2" rx="3" ry="5" fill="#fff" opacity=".35"/>
+    ${L(10,-24,'K')}${L(10,30,'A')}`;
+  }else if(c.type==='res'){
+    const b=BANDS[c.val]||BANDS[220];
+    g=`<line x1="-46" y1="0" x2="-24" y2="0" stroke="#8a9399" stroke-width="3"/><line x1="24" y1="0" x2="46" y2="0" stroke="#8a9399" stroke-width="3"/>
+    <rect x="-26" y="-9" width="52" height="18" rx="8" fill="#e2cfa8" stroke="#a88f5f"/>
+    <rect x="-16" y="-9" width="5" height="18" fill="${b[0]}"/><rect x="-7" y="-9" width="5" height="18" fill="${b[1]}"/><rect x="2" y="-9" width="5" height="18" fill="${b[2]}"/><rect x="14" y="-9" width="4" height="18" fill="#c9a227"/>
+`;
+  }else if(c.type==='btn'){
+    const pr=sim.on&&sim.pressed.has(c.id);
+    g=`${['1l','1r','2l','2r'].map(t=>{const[x,y]=CT.btn.terms[t];return`<line x1="${x*.7}" y1="${y*.7}" x2="${x}" y2="${y}" stroke="#8a9399" stroke-width="3"/>`;}).join('')}
+    <rect x="-21" y="-21" width="42" height="42" rx="5" fill="#30353d" stroke="#15181c"/>
+    <circle id="cap-${c.id}" r="12" fill="${pr?'#ff2e7e':'#5c636d'}" stroke="#15181c"/>
+    ${hint?`<line x1="-26" y1="-26" x2="26" y2="-26" stroke="#ff2e7e" stroke-width="1.5" stroke-dasharray="3 3"/><line x1="-26" y1="26" x2="26" y2="26" stroke="#ff2e7e" stroke-width="1.5" stroke-dasharray="3 3"/>`:''}
+    ${L(-26,-34,'1.l')}${L(26,-34,'1.r')}${L(-26,42,'2.l')}${L(26,42,'2.r')}`;
+  }else if(c.type==='pot'){
+    const p=sim.pot[c.id]??.5,a=-135+270*p;
+    g=`<path d="M-30,44 V20 M0,44 V24 M30,44 V20" stroke="#8a9399" stroke-width="3" fill="none"/>
+    <circle r="27" fill="#2a63b5" stroke="#173a6b" stroke-width="2"/><circle r="15" fill="#eef1f4" stroke="#9aa3ad"/>
+    <line id="knob-${c.id}" x1="0" y1="0" x2="0" y2="-13" stroke="#173a6b" stroke-width="3" stroke-linecap="round" transform="rotate(${a})"/>
+    ${hint?L(-30,60,'kraj')+L(0,60,'bežec')+L(30,60,'kraj'):''}`;
+  }else if(c.type==='dht'){
+    let grid='';for(let i=0;i<4;i++)grid+=`<line x1="-17" y1="${-28+i*9}" x2="17" y2="${-28+i*9}" stroke="#2b7fae" stroke-width="2"/>`;
+    g=`<path d="M-24,44 V30 M0,44 V30 M24,44 V30" stroke="#8a9399" stroke-width="3"/>
+    <rect x="-32" y="-40" width="64" height="72" rx="5" fill="#1f6fa6" stroke="#0e3f63"/>
+    <rect x="-20" y="-36" width="40" height="40" rx="3" fill="#7cc8ec" stroke="#2b7fae"/>${grid}
+    ${L(0,14,'DHT11','tlab')}${L(-24,26,'out')}${L(0,26,'+')}${L(24,26,'−')}`;
+  }else if(c.type==='oled'){
+    g=`${[-39,-13,13,39].map(x=>`<line x1="${x}" y1="54" x2="${x}" y2="66" stroke="#8a9399" stroke-width="3"/>`).join('')}
+    <rect x="-74" y="-52" width="148" height="106" rx="7" fill="#1d3c6e" stroke="#0f2342"/>
+    <rect x="-69" y="-47" width="138" height="74" rx="3" fill="#020406"/>
+    <image id="oimg-${c.id}" x="-64" y="-42" width="128" height="64" preserveAspectRatio="none" style="image-rendering:pixelated" href="${sim.on&&sim.oledOn&&sim.oledUrl?sim.oledUrl:''}"/>
+    ${L(-39,44,'GND')}${L(-13,44,'VCC')}${L(13,44,'SCL')}${L(39,44,'SDA')}`;
+  }else if(c.type==='probe'){
+    let grid='';for(let i=1;i<4;i++)grid+=`<line x1="${-42+i*21}" y1="-30" x2="${-42+i*21}" y2="14" stroke="#1d3a28"/>`;
+    g=`<path d="M-22,48 V30 M22,48 V30" stroke="#8a9399" stroke-width="3"/>
+    <rect x="-52" y="-40" width="104" height="74" rx="8" fill="#3a3f47" stroke="#1d2025"/>
+    <rect x="-44" y="-32" width="88" height="48" rx="3" fill="#0b1a12"/>${grid}<line x1="-44" y1="-8" x2="44" y2="-8" stroke="#1d3a28"/>
+    <polyline id="scope-${c.id}" fill="none" stroke="#46e08a" stroke-width="2" points=""/>
+    ${L(-22,28,'+ sonda')}${L(26,28,'− zem')}`;
+  }
+  const bb=compBox(c),right=c.type==='res',nm=c.name+(c.type==='res'&&hint?' · '+rtxt(c.val):'');
+  return`<g data-comp="${c.id}" transform="translate(${c.x} ${c.y}) rotate(${r})">${g}</g><text class="clab" pointer-events="none" text-anchor="${right?'start':'end'}" x="${right?bb.x+bb.w+6:bb.x-6}" y="${bb.y+bb.h/2+4}">${esc(nm)}</text>`;
+}
+
+function renderWS(){
+  const b=B(),N=buildNet(),hint=S.hints&&!exam;
+  const bad=new Set();if(lastAna&&(S.checked[S.task]||exam&&exam.done))for(const it of lastAna.items)if(it.lvl==='err')for(const h of it.hl)if(compById(h))bad.add(h);
+  let s=`<defs><pattern id="holes" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1.6" fill="var(--hole)"/></pattern>
+  <radialGradient id="glow"><stop offset="0" stop-color="#ff4040" stop-opacity=".95"/><stop offset=".45" stop-color="#ff3030" stop-opacity=".45"/><stop offset="1" stop-color="#ff3030" stop-opacity="0"/></radialGradient></defs>
+  <rect width="${W}" height="${H}" fill="url(#holes)"/>`;
+  if(S.rails)for(const r of RAILS){const col=r.pol==='+'?'#e03131':'#2f6fed';s+=`<line x1="40" y1="${r.y}" x2="960" y2="${r.y}" stroke="${col}" stroke-width="2.5" opacity=".75"/><text x="975" y="${r.y+4}" font-size="15" fill="${col}" font-weight="700">${r.pol}</text>`;}
+  if(hint&&S.rails){s+=`<text x="40" y="${RAILY.TN+20}" class="tlab">horné lišty: + (3V3) a − (GND)</text><text x="40" y="${RAILY.BP-10}" class="tlab">dolné lišty — s hornými nie sú spojené, kým ich nespojíš drôtom</text>`;}
+  // board
+  s+=`<g><rect x="92" y="310" width="846" height="150" rx="10" fill="#1a1d22" stroke="#0b0c0e"/>
+  <rect x="150" y="361" width="300" height="50" rx="4" fill="#b9c0c9" stroke="#8b939c"/><text x="300" y="391" text-anchor="middle" font-size="13" fill="#3a4048">ESP32-WROOM-32</text>
+  <path d="M104,366 h12 v40 h10 v-40 h10 v40" stroke="#c9a94e" stroke-width="2.5" fill="none"/>
+  <rect x="894" y="361" width="56" height="50" rx="5" fill="#c5ccd4" stroke="#8b939c"/><text x="922" y="391" text-anchor="middle" font-size="12" fill="#3a4048">USB</text>
+  <text x="680" y="392" text-anchor="middle" font-size="13" fill="#7d858f">ESP32 DevKitC V4 · 38 pin</text>
+  <circle id="pwrled" cx="872" cy="352" r="4.5" fill="${sim.on&&sim.powered?'#ff3b3b':'#4a1d1d'}" stroke="#000"/><text x="872" y="420" text-anchor="middle" font-size="9" fill="#7d858f">PWR</text>`;
+  // computer with Thonny
+  s+=`<g pointer-events="none"><text x="1085" y="456" text-anchor="middle" class="clab">Počítač · Thonny</text>
+  <rect x="1003" y="466" width="164" height="114" rx="7" fill="#2b2f36" stroke="#15181c"/>
+  <rect x="1011" y="474" width="148" height="98" rx="3" fill="#eef2f5"/>
+  <rect x="1011" y="474" width="148" height="11" fill="#cfd8df"/><text x="1016" y="482.5" font-size="8" fill="#3a4048">Thonny · main.py</text>
+  ${[0,1,2,3].map(i=>`<rect x="1017" y="${491+i*8}" width="${[70,96,58,84][i]}" height="4" rx="2" fill="${['#d6336c','#8a96a0','#2b8a3e','#8a96a0'][i]}" opacity=".7"/>`).join('')}
+  <rect x="1011" y="526" width="148" height="46" fill="#ffffff"/><text x="1016" y="535" font-size="8" fill="#6b7780">Shell</text>
+  <text id="pcstat" x="1016" y="550" font-size="8.5" fill="#1d2327">${esc(pcStat())}</text><text id="pcstat2" x="1016" y="562" font-size="8.5" fill="#6b7780">${esc(pcStat2())}</text>
+  <path d="M988,580 h194 l-14,17 h-166 z" fill="#c5ccd4" stroke="#8b939c"/><rect x="988" y="584" width="11" height="8" rx="1.5" fill="#3a4048"/>
+  <text x="1012" y="610" font-size="10" fill="var(--muted)">USB</text></g>`;
+  for(const p of Object.values(PINS)){
+    const forb=p.kind==='en'||(p.gpio!=null&&(FLASH.includes(p.gpio)||UART.includes(p.gpio)));
+    s+=`<text class="plab${hint&&forb?' bad':''}" x="${p.x}" y="${p.row==='t'?p.y+22:p.y-15}">${p.label}</text>`;
+  }
+  s+='</g>';
+  // comps
+  for(const c of b.comps)s+=compSVG(c);
+  for(const id of bad){const c=compById(id),bb=compBox(c);s+=`<g class="badge" pointer-events="none"><circle cx="${bb.x+bb.w+2}" cy="${bb.y-2}" r="10"/><text x="${bb.x+bb.w+2}" y="${bb.y+2.5}">!</text></g>`;}
+  if(sel&&sel.kind==='comp'){const c=compById(sel.id);if(c){const bb=compBox(c);s+=`<rect class="selbox" x="${bb.x-6}" y="${bb.y-6}" width="${bb.w+12}" height="${bb.h+12}" rx="8" pointer-events="none"/>`;}}
+  // wires
+  for(const w of b.wires){const p=termPos(w.a),q=termPos(w.b);if(!p||!q)continue;const d=wpath(p,q);
+    if(w.usb){const on=sel&&sel.kind==='wire'&&sel.id===w.id;s+=`<g data-wire="${w.id}"><path class="whit" d="${d}"/><path class="wire" d="${d}" stroke="${on?'#ff2e7e':'#4b555d'}" stroke-width="${on?11:9}"/><path d="${d}" fill="none" stroke="#7b8790" stroke-width="2" pointer-events="none"/></g>`;continue;}s+=`<g data-wire="${w.id}"><path class="whit" d="${d}"/><path class="wire${sel&&sel.kind==='wire'&&sel.id===w.id?' sel':''}" d="${d}" stroke="${wireColor(w,N)}"/></g>`;}
+  // terminals
+  const used=new Set();b.wires.forEach(w=>{used.add(w.a);used.add(w.b);});
+  const tip=id=>hint?`<title>${esc(termName(id)+(id.startsWith('P:')?' — '+pinDesc(PINS[id]):isUsbT(id)?' — коснись второго USB порта, чтобы подключить кабель':''))}</title>`:'';
+  const T=(id,x,y,r,extra='',dot=4.5)=>`<g data-term="${id}" class="${pend===id?'pend ':''}${used.has(id)?'used':''}">${tip(id)}<circle class="hit" cx="${x}" cy="${y}" r="${r}"/>${extra}<circle class="dot" cx="${x}" cy="${y}" r="${dot}"/><circle class="ring" cx="${x}" cy="${y}" r="11"/></g>`;
+  for(const p of Object.values(PINS)){
+    const forb=p.kind==='en'||(p.gpio!=null&&(FLASH.includes(p.gpio)||UART.includes(p.gpio)));
+    const ring=p.kind==='gnd'?'#000':p.kind==='v33'?'#e03131':p.kind==='v5'?'#f08c00':'#8a6d2a';
+    s+=T(p.id,p.x,p.y,16,`<circle cx="${p.x}" cy="${p.y}" r="8.5" fill="${hint&&forb?'#6b6f75':'#d9b45a'}" stroke="${hint?ring:'#8a6d2a'}" stroke-width="${hint&&p.kind!=='gpio'?3:1.5}"/>`,3.5);
+  }
+  if(S.rails)for(const r of RAILS)for(let k=0;k<HOLES;k++)s+=T(`R:${r.id}:${k}`,HX0+k*40,r.y,12,'',3.8);
+  for(const id in USBT){const p=USBT[id];s+=T(id,p.x,p.y,18,'',5);}
+  for(const c of b.comps)for(const t in CT[c.type].terms){const p=termPos(tc(c,t));s+=T(tc(c,t),p.x,p.y,12);}
+  s+=`<line id="pline" x1="0" y1="0" x2="0" y2="0" stroke="#ff2e7e" stroke-width="3" stroke-dasharray="6 5" visibility="hidden" pointer-events="none"/>`;
+  svg.innerHTML=s;
+  if(sim.on)updateVisuals(true);
+}
+
+function renderSel(){
+  const m=$('#selmsg'),tools=$('#seltools');let t='',h='';
+  if(pend){t=`<b>${esc(termName(pend))}</b>${S.hints&&!exam&&pend.startsWith('P:')?' — '+esc(pinDesc(PINS[pend])):isUsbT(pend)?' — теперь коснись другого USB порта':''}<br><span class="muted">Теперь коснись второго вывода.</span>`;h=`<button class="btn sm" data-a="cancel">Отмена</button>`;}
+  else if(sel&&sel.kind==='comp'){const c=compById(sel.id);if(c){
+    const ends=Object.keys(CT[c.type].terms).map(k=>{const id=tc(c,k),ws=B().wires.filter(w=>w.a===id||w.b===id).map(w=>termName(w.a===id?w.b:w.a));return`${esc(CT[c.type].terms[k][2].split(' — ')[0])} → ${ws.length?esc(ws.join(', ')):'<span class="muted">—</span>'}`;}).join('<br>');
+    t=`<b>${esc(c.name)}</b> ${esc(CT[c.type].nm)}${c.type==='res'?' · '+rtxt(c.val)+' ('+BANDNM[c.val]+')':''}<br><span class="small">${ends}</span>`;
+    h=(c.type==='res'?RVALS.map(v=>`<button class="btn sm" data-a="val" data-v="${v}" aria-pressed="${c.val===v}" style="${c.val===v?'border-color:var(--accent)':''}">${rtxt(v)}</button>`).join(''):'')+`<button class="btn sm" data-a="rot">Повернуть</button><button class="btn sm" data-a="del">Удалить</button>`;}}
+  else if(sel&&sel.kind==='wire'){const w=B().wires.find(x=>x.id===sel.id);if(w){t=`<b>Провод</b> ${esc(termName(w.a))} ↔ ${esc(termName(w.b))}`;h=`<button class="btn sm" data-a="delw">Удалить провод</button>`;}}
+  else t=lastMsg||`<span class="muted">Коснись вывода платы${S.rails?', шины':''} или детали — так начинается провод. Деталей: ${B().comps.length}, проводов: ${B().wires.filter(w=>!w.usb).length}. USB: ${hasUsb()?'подключён':'<b>не подключён</b>'}.</span>`;
+  m.innerHTML=t;tools.innerHTML=h;
+}
+$('#seltools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+  if(a==='cancel'){pend=null;renderWS();renderSel();}
+  if(a==='del'&&sel)delComp(sel.id);
+  if(a==='delw'&&sel)delWire(sel.id);
+  if(a==='rot'&&sel){const c=compById(sel.id);pushHist();c.rot=((c.rot||0)+90)%360;changed();}
+  if(a==='val'&&sel){const c=compById(sel.id);pushHist();c.val=+b.dataset.v;changed();}
+});
+
+// ================= POINTER =================
+let ptr=null;
+function svgPt(e){const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse());}
+svg.addEventListener('pointerdown',e=>{
+  const term=e.target.closest('[data-term]'),comp=e.target.closest('[data-comp]'),wire=e.target.closest('[data-wire]');
+  const base={x0:e.clientX,y0:e.clientY};
+  if(term){ptr={kind:'term',id:term.dataset.term,...base};return;}
+  if(comp){const c=compById(comp.dataset.comp);
+    if(sim.on&&c.type==='btn'){pressBtn(c.id);ptr={kind:'press',id:c.id};svg.setPointerCapture(e.pointerId);updateVisuals(true);e.preventDefault();return;}
+    if(sim.on&&c.type==='pot'){ptr={kind:'knob',id:c.id,...base,p0:sim.pot[c.id]??.5};svg.setPointerCapture(e.pointerId);e.preventDefault();return;}
+    ptr={kind:'comp',id:c.id,...base,cx:c.x,cy:c.y,moved:false};svg.setPointerCapture(e.pointerId);e.preventDefault();return;}
+  if(wire){ptr={kind:'wire',id:wire.dataset.wire,...base};return;}
+  ptr={kind:'bg',...base};
+});
+let rafQ=0;const reRender=()=>{if(rafQ)return;rafQ=requestAnimationFrame(()=>{rafQ=0;renderWS();});};
+svg.addEventListener('pointermove',e=>{
+  if(pend){const l=$('#pline'),p=termPos(pend),q=svgPt(e);if(l&&p){l.setAttribute('x1',p.x);l.setAttribute('y1',p.y);l.setAttribute('x2',q.x);l.setAttribute('y2',q.y);l.setAttribute('visibility','visible');}}
+  if(!ptr)return;const z=svg.getBoundingClientRect().width/W,dx=(e.clientX-ptr.x0)/z,dy=(e.clientY-ptr.y0)/z;
+  if(ptr.kind==='comp'){const c=compById(ptr.id);if(!c)return;if(!ptr.moved&&Math.hypot(dx,dy)>6){ptr.moved=true;pushHist();}
+    if(ptr.moved){c.x=Math.max(40,Math.min(W-40,Math.round((ptr.cx+dx)/5)*5));c.y=Math.max(70,Math.min(H-50,Math.round((ptr.cy+dy)/5)*5));reRender();}}
+  if(ptr.kind==='knob'){sim.pot[ptr.id]=Math.max(0,Math.min(1,ptr.p0+dx/160));syncPotSlider(ptr.id);updateVisuals(true);}
+});
+svg.addEventListener('pointerup',e=>{
+  if(!ptr)return;const p=ptr;ptr=null;const small=Math.hypot(e.clientX-(p.x0||0),e.clientY-(p.y0||0))<10;
+  if(p.kind==='press'){sim.pressed.delete(p.id);updateVisuals(true);return;}
+  if(p.kind==='knob')return;
+  if(p.kind==='term'&&small)onTerm(p.id);
+  else if(p.kind==='comp'){if(p.moved){changed();}else{sel={kind:'comp',id:p.id};pend=null;lastMsg='';renderWS();renderSel();}}
+  else if(p.kind==='wire'&&small){sel={kind:'wire',id:p.id};pend=null;renderWS();renderSel();}
+  else if(p.kind==='bg'&&small){if(pend||sel){pend=null;sel=null;lastMsg='';renderWS();renderSel();}}
+});
+svg.addEventListener('pointercancel',()=>{if(ptr&&ptr.kind==='press')sim.pressed.delete(ptr.id);ptr=null;});
+function onTerm(id){
+  if(!pend){pend=id;sel=null;renderWS();renderSel();return;}
+  if(pend===id){pend=null;renderWS();renderSel();return;}
+  const a=pend;pend=null;lastMsg=`Провод: <b>${esc(termName(a))}</b> ↔ <b>${esc(termName(id))}</b>`;addWire(a,id);
+}
+document.addEventListener('keydown',e=>{
+  if($('#tab-lab').hidden||e.target.closest('input,select,textarea'))return;
+  if(e.key==='Escape'){pend=null;sel=null;renderWS();renderSel();}
+  if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();sel.kind==='comp'?delComp(sel.id):delWire(sel.id);}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();}
+  if(e.key.toLowerCase()==='r'&&sel&&sel.kind==='comp'){const c=compById(sel.id);pushHist();c.rot=((c.rot||0)+90)%360;changed();}
+});
+
+// ================= CHANGE / CHECK =================
+let saveT=0;
+function changed(){nameComps();if(S.checked[S.task]&&!exam)runCheck(false);else lastAna=null;renderWS();renderSel();if(sim.on)buildSimControls();saveSoon();}
+function saveSoon(){clearTimeout(saveT);saveT=setTimeout(save,400);}
+function save(){try{localStorage.setItem('esp32lab.v1',JSON.stringify({v:S.v,rails:S.rails,thonny:S.thonny,task:S.task,boards:S.boards,hints:S.hints,prog:S.prog,checked:S.checked,fault:S.fault,tab:S.tab}));}catch(e){}}
+function runCheck(explicit){
+  const A=analyze();lastAna=A;S.checked[S.task]=true;renderResults(A);
+  if(A.errs===0){
+    if(S.fault&&S.fault.task===S.task){toast('Все спрятанные ошибки исправлены!');S.fault=null;renderCard();}
+    if(!B().assisted&&explicit&&!S.prog.wire[S.task]){S.prog.wire[S.task]=true;renderTasks();toast('Úloha '+S.task+': схема собрана правильно ✓');}
+  }
+  return A;
+}
+function renderResults(A,examView){
+  const r=$('#results');r.hidden=false;
+  let h=`<h3>${examView?'Результат экзамена':'Проверка схемы'}</h3>`;
+  if(A.errs===0)h+=`<div class="sum good"><span class="big">Схема рабочая</span></div><p class="small" style="margin:0 0 8px">${A.warns?A.warns+' '+plural(A.warns,'замечание','замечания','замечаний')+' — посмотри ниже. ':''}Нажми «▶ Симуляция», чтобы увидеть, как она работает.</p>`;
+  else h+=`<div class="sum bad"><span class="big">${A.errs}</span><span>${plural(A.errs,'ошибка','ошибки','ошибок')}${A.warns?' · '+A.warns+' '+plural(A.warns,'замечание','замечания','замечаний'):''}<br><span class="small muted">Нажми на пункт — деталь мигнёт на схеме.</span></span></div>`;
+  if(S.fault&&S.fault.task===S.task&&A.errs)h+=`<p class="stale">Режим «Найди ошибку»: спрятано ${S.fault.n} ${plural(S.fault.n,'ошибка','ошибки','ошибок')}.</p>`;
+  const lv={err:'Ошибка',warn:'Замечание',info:'Инфо',ok:'OK'};
+  h+=`<ul class="res">${A.items.map((it,i)=>`<li class="${it.lvl}" data-i="${i}"><span class="lv">${lv[it.lvl]}</span><b>${esc(it.title)}</b><p>${esc(it.text)}</p>${it.fix&&!examView?`<button class="btn sm" data-fix="${i}">${esc(it.fix.label)}</button>`:''}</li>`).join('')}</ul>`;
+  if(!A.items.length)h+='<p class="small muted">Замечаний нет.</p>';
+  r.innerHTML=h;
+}
+$('#results').addEventListener('click',e=>{
+  const fb=e.target.closest('[data-fix]');if(fb){const it=lastAna.items[+fb.dataset.fix];it.fix.fn();toast('Исправлено: '+it.fix.label);return;}
+  const li=e.target.closest('li[data-i]');if(li&&lastAna)flash(lastAna.items[+li.dataset.i].hl);
+});
+function flash(ids){
+  let first=null;for(const id of ids){const el=svg.querySelector(`[data-comp="${CSS.escape(id)}"]`)||svg.querySelector(`[data-term="${CSS.escape(id)}"]`);if(el){el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2100);first=first||el;}}
+  if(first){const bb=first.getBBox(),m=first.getCTM?first.getCTM():null;let x=bb.x+bb.width/2,y=bb.y+bb.height/2;if(m&&first.closest('[data-comp]')===first){const c=compById(first.dataset.comp);x=c.x;y=c.y;}
+    bench.scrollTo({left:x*ZOOM-bench.clientWidth/2,top:y*ZOOM-bench.clientHeight/2,behavior:'smooth'});
+    const rb=bench.getBoundingClientRect();if(rb.top<0||rb.bottom>innerHeight)bench.scrollIntoView({block:'nearest',behavior:'smooth'});}
+}
+
+// ================= ZOOM =================
+function applyZoom(){svg.style.width=(W*ZOOM)+'px';svg.style.height=(H*ZOOM)+'px';}
+function fitZoom(){const cw=bench.clientWidth-2;const f=cw/W;ZOOM=cw>=700?Math.min(f,Math.max(.6,(innerHeight-40)/H)):Math.max(f,.74);applyZoom();}
+$('#zin').onclick=()=>{ZOOM=Math.min(2.2,ZOOM*1.2);applyZoom();};
+$('#zout').onclick=()=>{ZOOM=Math.max(.3,ZOOM/1.2);applyZoom();};
+$('#zfit').onclick=()=>{ZOOM=(bench.clientWidth-2)/W;applyZoom();bench.scrollLeft=0;};
+
+// ================= OLED =================
+const FONT5='000000000000005F00000007000700147F147F14242A7F2A12231308646236495620500008070300001C2241000041221C002A1C7F1C2A08083E080800807030000808080808000060600020100804023E5149453E00427F400072494949462141494D331814127F1027454545393C4A49493141211109073649494936464949291E0000140000004034000000081422411414141414004122140802015909063E415D594E7C1211127C7F494949363E414141227F4141413E7F494949417F090909013E414151737F0808087F00417F41002040413F017F081422417F404040407F021C027F7F0408107F3E4141413E7F090909063E4151215E7F09192946264949493203017F01033F4040403F1F2040201F3F4038403F631408146303047804036159494D43007F4141410204081020004141417F04020102044040404040000307080020545478407F284444383844444428384444287F385454541800087E090218A4A49C787F0804047800447D40002040403D007F1028440000417F40007C047804787C080404783844444438FC1824241818242418FC7C08040408485454542404043F44243C4040207C1C2040201C3C4030403C44281028444C9090907C4464544C440008364100000077000000413608000201020402';
+const GLY={};
+function glyph(ch){
+  if(GLY[ch])return GLY[ch];let k=ch.charCodeAt(0)-32;if(k<0||k>94)k=31;const bits=new Uint8Array(64);
+  for(let col=0;col<5;col++){const v=parseInt(FONT5.substr((k*5+col)*2,2),16);for(let row=0;row<8;row++)if(v>>row&1)bits[row*8+col+1]=1;}
+  return GLY[ch]=bits;
+}
+class OLED{
+  constructor(){this.buf=new Uint8Array(128*64);this.cv=document.createElement('canvas');this.cv.width=128;this.cv.height=64;}
+  fill(v){this.buf.fill(v?1:0);}
+  px(x,y,v=1){x|=0;y|=0;if(x>=0&&x<128&&y>=0&&y<64)this.buf[y*128+x]=v;}
+  text(s,x,y){s=String(s);for(let i=0;i<s.length;i++){const g=glyph(s[i]);for(let k=0;k<64;k++)if(g[k])this.px(x+i*8+(k%8),y+(k>>3));}}
+  line(x0,y0,x1,y1){x0|=0;y0|=0;x1|=0;y1|=0;const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy;for(let n=0;n<400;n++){this.px(x0,y0);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx;}if(e2<=dx){e+=dx;y0+=sy;}}}
+  show(){if(!oledWired())throw py('OSError','[Errno 19] ENODEV');const x=this.cv.getContext('2d'),im=x.createImageData(128,64);for(let i=0;i<8192;i++){const o=i*4,on=this.buf[i];im.data[o]=on?214:2;im.data[o+1]=on?243:5;im.data[o+2]=on?255:8;im.data[o+3]=255;}x.putImageData(im,0,0);sim.oledUrl=this.cv.toDataURL();sim.oledDirty=true;}
+}
+
+// ================= SIMULATION =================
+const sim={latch:new Map(),powered:false,running:false,flashed:false,on:false,t:0,timer:null,pressed:new Set(),pot:{},dht:{t:23,h:38},out:new Map(),dac:new Map(),st:null,cfg:null,crashed:false,trace:[],N:null,oled:null,oledOn:false,oledUrl:'',float:new Map(),view:{},warned:new Set()};
+function effPressed(){const now=performance.now(),s=new Set(sim.pressed);for(const[id,t]of sim.latch)if(t>now)s.add(id);else sim.latch.delete(id);return s;}
+function pressBtn(id){sim.pressed.add(id);sim.latch.set(id,performance.now()+110);}
+function py(type,msg,tb=[]){return{py:true,type,msg,tb};}
+function log(t,cls=''){const c=$('#con');if(!c)return;const d=document.createElement('div');if(cls)d.className=cls;d.textContent=t;c.appendChild(d);while(c.childNodes.length>220)c.firstChild.remove();c.scrollTop=c.scrollHeight;}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function nv(n,depth=0){
+  if(!n)return null;if(n.gnd)return 0;if(n.v33)return 3.3;if(n.v5)return 5;
+  for(const g of n.gpios){if(sim.dac.has(g))return sim.dac.get(g)/255*3.3;if(sim.out.has(g))return sim.out.get(g)*3.3;}
+  if(depth<1)for(const c of B().comps)if(c.type==='pot'&&sim.N.net(tc(c,'W'))===n){const v=potV(c,depth+1);if(v!=null)return v;}
+  return null;
+}
+function potV(c,depth=1){const e1=nv(sim.N.net(tc(c,'E1')),depth),e2=nv(sim.N.net(tc(c,'E2')),depth),p=sim.pot[c.id]??.5;if(e1==null&&e2==null)return null;if(e1==null)return e2;if(e2==null)return e1;return e1+(e2-e1)*p;}
+function oledWired(){return B().comps.some(c=>{if(c.type!=='oled')return false;const v=srcOf(sim.N.net(tc(c,'VCC'))),g=srcOf(sim.N.net(tc(c,'GND')));return(v==='v33'||v==='v5')&&g==='gnd'&&sim.N.net(tc(c,'SDA')).gpios.includes(21)&&sim.N.net(tc(c,'SCL')).gpios.includes(22);});}
+const HW={
+  net:g=>sim.N.net(GPIO2PIN[g]),
+  din(g,pull){const n=this.net(g);if(n.gnd)return 0;if(n.v33||n.v5)return 1;
+    for(const x of n.gpios)if(x!==g&&sim.out.has(x))return sim.out.get(x)>=.5?1:0;
+    if(resIn(n).some(({c,t})=>srcOf(sim.N.net(tc(c,t==='1'?'2':'1')))==='v33'))return 1;
+    if(pull&&!INONLY.includes(g))return 1;return Math.random()<.5?0:1;},
+  adc(g){if(!isADC(g))throw py('ValueError','invalid Pin for ADC');const n=this.net(g);let v=nv(n);
+    if(v==null){const f=clamp((sim.float.get(g)??30000)+(Math.random()-.5)*14000,0,65535);sim.float.set(g,f);return Math.round(f);}
+    return Math.round(clamp(v,0,3.3)/3.3*65535);},
+  pwm(g,d){sim.out.set(g,clamp(d,0,1));},
+  dout(g,v){sim.out.set(g,v?1:0);},
+  dget(g){return(sim.out.get(g)||0)>=.5?1:0;},
+  dac(g,v){if(!DACP.includes(g))throw py('ValueError','invalid Pin for DAC');if(v<0||v>255)throw py('ValueError','value out of range');sim.dac.set(g,v);},
+  dht(g){const ok=B().comps.some(c=>c.type==='dht'&&sim.N.net(tc(c,'out')).gpios.includes(g)&&srcOf(sim.N.net(tc(c,'vcc')))==='v33'&&srcOf(sim.N.net(tc(c,'gnd')))==='gnd');if(!ok)throw py('OSError','[Errno 116] ETIMEDOUT');return{t:sim.dht.t,h:sim.dht.h};},
+  oledInit(){if(!oledWired())throw py('OSError','[Errno 19] ENODEV',['  File "ssd1306.py", line 119, in __init__']);sim.oledOn=true;return sim.oled;},
+  print:t=>log(t)
+};
+const fmt=(v,d)=>v.toFixed(d);
+const PROG={
+ 1:{init(h){const c=sim.cfg;h.pwm(c.main,1);h.dout(c.aux,0);return{jas:100,ph:1,pd:1,lb:0};},
+    step(h,s,t){const c=sim.cfg,up=h.din(c.up,!c.extUp),dn=h.din(c.down,!c.extDown);
+      if(s.ph===1&&up===0){s.jas=Math.min(100,s.jas+5);h.pwm(c.main,s.jas/100);h.print('Jas: '+s.jas+' %');}
+      if(s.pd===1&&dn===0){s.jas=Math.max(0,s.jas-5);h.pwm(c.main,s.jas/100);h.print('Jas: '+s.jas+' %');}
+      s.ph=up;s.pd=dn;let m;
+      if(s.jas<=25){h.dout(c.aux,1);m='on';}else if(s.jas<50){if(t-s.lb>=250){s.lb=t;h.dout(c.aux,!h.dget(c.aux));}m='blink';}else{h.dout(c.aux,0);m='off';}
+      sim.view={big:[['Jas hlavnej LED',s.jas+' %']],aux:m,auxName:'Pomocná LED'};}},
+ 2:{init(h){const c=sim.cfg;h.adc(c.pot);return{lb:0,lv:0};},
+    step(h,s,t){const c=sim.cfg,raw=h.adc(c.pot),jas=Math.floor(raw*100/65535);h.pwm(c.main,raw/65535);let m;
+      if(jas>=90){h.dout(c.aux,1);m='on';}else if(jas>75){if(t-s.lb>=250){s.lb=t;h.dout(c.aux,!h.dget(c.aux));}m='blink';}else{h.dout(c.aux,0);m='off';}
+      if(t-s.lv>=500){s.lv=t;h.print('Jas: '+jas+' %');}
+      sim.view={big:[['Jas (z potenciometra)',jas+' %'],['read_u16()',String(raw)]],aux:m,auxName:'Pomocná LED'};}},
+ 3:{init(h){const o=h.oledInit();return{o,next:0};},step(h,s,t){p34(h,s,t,3);}},
+ 4:{init(h){const o=h.oledInit();return{o,next:0};},step(h,s,t){p34(h,s,t,4);}},
+ 5:{init(h){const c=sim.cfg;h.dac(c.dac,0);h.adc(c.pot);const o=h.oledInit();const N=32,T=[0,1,2,3].map(k=>Array.from({length:N},(_,i)=>k===0?(Math.sin(2*Math.PI*i/N)+1)/2:k===1?1-Math.abs(2*i/N-1):k===2?(i<N/2?1:0):i/(N-1)));return{o,T,typ:0,i:0,pred:1,lk:-1000,lkr:-1000};},
+    step(h,s,t){const c=sim.cfg,NZ=['Sinus','Trojuholnik','Obdlznik','Pila'];let amp=0;
+      for(let k=0;k<4;k++){const tt=t-15+k*5,st=h.din(c.up,!c.extUp);if(s.pred===1&&st===0&&tt-s.lk>200){s.lk=tt;s.typ=(s.typ+1)%4;}s.pred=st;
+        amp=h.adc(c.pot)/65535;h.dac(c.dac,Math.floor(s.T[s.typ][s.i]*amp*255));s.i=(s.i+1)%32;sampleProbe();}
+      if(t-s.lkr>=300){s.lkr=t;const o=s.o;o.fill(0);o.text(NZ[s.typ],0,0);o.text('A = '+Math.floor(amp*100)+' %',0,56);let pr=null;for(let x=0;x<128;x++){const y=52-Math.floor(s.T[s.typ][x%32]*amp*40);if(pr!=null)o.line(x-1,pr,x,y);pr=y;}o.show();}
+      sim.view={big:[['Priebeh',NZ[s.typ]],['Amplitúda',Math.floor(amp*100)+' %'],['DAC GPIO '+c.dac,(sim.dac.get(c.dac)||0)+'/255']]};}},
+ 6:{init(h){h.adc(sim.cfg.pot);h.dout(sim.cfg.aux,0);return{lb:0,lv:0};},
+    step(h,s,t){const c=sim.cfg;let sum=0;for(let i=0;i<16;i++)sum+=h.adc(c.pot);const u=sum/16*3.3/65535;let m;
+      if(u>2.5){h.dout(c.aux,1);m='on';}else if(u>2.0){if(t-s.lb>=250){s.lb=t;h.dout(c.aux,!h.dget(c.aux));}m='blink';}else{h.dout(c.aux,0);m='off';}
+      if(t-s.lv>=500){s.lv=t;h.print('U = '+fmt(u,2)+' V');}
+      sim.view={big:[['Napätie U',fmt(u,2)+' V']],aux:m,auxName:'Pomocná LED'};}},
+ 7:{init(h){h.adc(sim.cfg.pot);return{o:h.oledInit(),n:0};},
+    step(h,s,t){if(t<s.n)return;s.n=t+200;const c=sim.cfg;let sum=0;for(let i=0;i<16;i++)sum+=h.adc(c.pot);const u=sum/16*3.3/65535,o=s.o;
+      o.fill(0);o.text('Napatie:',0,0);o.text(fmt(u,2)+' V',0,16);if(u>2.5){o.text('!! POZOR !!',0,40);o.text('U > 2.5 V',0,52);}o.show();
+      sim.view={big:[['Napätie U',fmt(u,2)+' V'],['Upozornenie',u>2.5?'ÁNO':'nie']]};}},
+ 8:{init(h){h.adc(sim.cfg.pot);return{o:h.oledInit(),n:0};},
+    step(h,s,t){if(t<s.n)return;s.n=t+200;const c=sim.cfg;let sum=0;for(let i=0;i<16;i++)sum+=h.adc(c.pot);const u=sum/16*3.3/65535,o=s.o;
+      o.fill(0);o.text('U = '+fmt(u,2)+' V',0,0);let pas=null;if(u>=0.15&&u<=3.15)pas=Math.min(4,Math.floor((u-0.15)/0.6));else o.text('Mimo rozsahu',0,12);
+      for(let k=0;k<5;k++){const r=7-k,dol=0.15+k*0.6;o.text(fmt(dol,2)+'-'+fmt(dol+0.6,2),0,r*8);if(k===pas)o.text(fmt(u,2)+'V',80,r*8);}o.show();
+      sim.view={big:[['Napätie U',fmt(u,2)+' V'],['Pásmo',pas==null?'mimo':String(pas)],['Riadok',pas==null?'–':String(7-pas)]]};}}
+};
+function p34(h,s,t,task){
+  const c=sim.cfg;
+  if(t>=s.next){s.next=t+2000;const o=s.o;o.fill(0);
+    try{const m=h.dht(c.dht);o.text('Teplota:',0,0);o.text(fmt(m.t,1)+' C',0,10);o.text('Vlhkost:',0,24);o.text(fmt(m.h,1)+' %RH',0,34);
+      const pr=task===3?m.h>40:m.t>25;if(pr)o.text(task===3?'! RH > 40 % !':'! T > 25 C !',0,54);h.dout(c.aux,pr?1:0);h.print('T = '+fmt(m.t,1)+' C   RH = '+fmt(m.h,1)+' %');s.err=false;s.pr=pr;}
+    catch(e){if(e.py&&e.type==='OSError'){o.text('Chyba senzora',0,0);s.err=true;if(!sim.warned.has('dht')){sim.warned.add('dht');log('(OSError z DHT zachytený v try/except → „Chyba senzora“)','e');}}else throw e;}
+    o.show();}
+  sim.view={big:[['Ďalšie meranie o',fmt(Math.max(0,(s.next-t)/1000),1)+' s'],['Limit',task===3?'40 %RH':'25 °C']],aux:s.err?'off':s.pr?'on':'off',auxName:'Výstražná LED'};
+}
+function sampleProbe(){for(const c of B().comps)if(c.type==='probe'){const n=sim.N.net(tc(c,'p'));let v=null;for(const g of n.gpios)if(sim.dac.has(g))v=sim.dac.get(g)/255*3.3;sim.trace.push(v==null?0:v);if(sim.trace.length>192)sim.trace.shift();return;}}
+function crash(e){
+  sim.crashed=true;
+  if(e&&e.py){log('Traceback (most recent call last):','e');log('  File "main.py", line '+(e.type==='OSError'?12:9)+', in <module>','e');(e.tb||[]).forEach(l=>log(l,'e'));log(e.type+': '+e.msg,'e');
+    const why={'[Errno 19] ENODEV':'Дисплей не отвечает: проверь SDA → 21, SCL → 22, VCC → 3V3, GND.','invalid Pin for ADC':'Этот пин не умеет АЦП. Потенциометр → GPIO 34.','invalid Pin for DAC':'DAC только на GPIO 25/26.'}[e.msg];
+    if(why)log('→ '+why,'s');}
+  else{log(String(e&&e.stack||e),'e');}
+  log('Program sa zastavil. Oprav zapojenie a spusti znova.','e');
+}
+function thSum(){const t=S.thonny;return(t.interp==='esp'?'MicroPython (ESP32)':'Local Python 3 ⚠')+' · '+(t.port==='com1'?'COM1 ⚠':t.port==='com3'?'COM3':'auto')+' · main.py '+(t.main?'✓':'—');}
+function pcStat(){if(!sim.on)return hasUsb()?'COM3 · MicroPython (ESP32)':'zariadenie nepripojené';if(!sim.powered)return'ESP32 nenájdený';return sim.running?(sim.crashed?'Traceback… (chyba)':'%Run main.py — beží'):'>>>';}
+function pcStat2(){return hasUsb()?(S.thonny.interp==='esp'?'MicroPython (ESP32)':'Local Python 3'):'USB kábel chýba';}
+function boardReset(){sim.out.clear();sim.dac.clear();sim.crashed=false;sim.running=false;sim.trace=[];sim.oled=new OLED();sim.oledOn=false;sim.oledUrl='';sim.view={};sim.warned.clear();sim.t=0;}
+function startProgram(){boardReset();sim.running=true;sim.N=buildNet({pressed:sim.pressed});try{sim.st=PROG[S.task].init(HW);}catch(e){crash(e);}updateVisuals(true);}
+function thonnyRun(){
+  const th=S.thonny;log('>>> %Run main.py','s');
+  if(th.interp!=='esp'){log('Traceback (most recent call last):','e');log('  File "main.py", line 2, in <module>','e');log("ModuleNotFoundError: No module named 'machine'",'e');log('→ Program sa spustil na počítači (Local Python 3). Nastav interpreter MicroPython (ESP32) — návod 1.2.','s');return;}
+  if(!hasUsb()){log('Thonny: ESP32 sa nenašiel — žiadny COM port. Pripoj dosku USB káblom k počítaču.','e');return;}
+  if(th.port==='com1'){log('Thonny: COM1 neodpovedá — to nie je port dosky. Vyber COM3 (CP210x) alebo automatickú detekciu.','e');return;}
+  sim.powered=true;sim.flashed=true;startProgram();
+  if(lastAna&&lastAna.errs)log('Pozor: kontrola našla '+lastAna.errs+' '+plural(lastAna.errs,'chybu','chyby','chýb')+' v zapojení — uvidíš, čo to spraví.','e');
+}
+function powerOn(){sim.powered=true;boardReset();log('— USB pripojené: doska má napájanie —','s');log('MPY: soft reboot','s');
+  if(sim.flashed&&S.thonny.main){log('main.py sa spustil automaticky','s');startProgram();}
+  else if(!sim.flashed){thonnyRun();}
+  else{log('>>>','s');log('Program nie je uložený na doske ako main.py, preto sa po zapnutí nespustil. Stlač Run (F5).','s');}}
+function powerOff(){sim.powered=false;boardReset();log('— USB odpojené: doska je bez napájania, program sa zastavil —','e');}
+function simStart(){
+  const A=analyze();lastAna=A;sim.cfg=codePins(A.roles);sim.on=true;sim.pressed.clear();sim.powered=hasUsb();sim.flashed=false;boardReset();
+  for(const c of B().comps)if(c.type==='pot'&&sim.pot[c.id]==null)sim.pot[c.id]=S.task===2?.5:.62;
+  sim.N=buildNet({pressed:sim.pressed});
+  buildSimPanel();
+  if(sim.powered){log('MicroPython v1.23 on ESP32 · COM3','s');}else log('Thonny: doska nie je pripojená cez USB.','e');
+  thonnyRun();
+  clearInterval(sim.timer);sim.timer=setInterval(simTick,20);$('#run').textContent='■ Стоп';$('#mrun').textContent='■ Стоп';renderWS();
+}
+function simStop(){clearInterval(sim.timer);sim.on=false;sim.powered=false;sim.running=false;sim.out.clear();sim.dac.clear();sim.pressed.clear();$('#run').textContent='▶ Симуляция';$('#mrun').textContent='▶ Симуляция';$('#simpanel').hidden=true;renderWS();}
+function simTick(){
+  if(!sim.on)return;sim.N=buildNet({pressed:effPressed()});const usb=hasUsb();
+  if(usb&&!sim.powered)powerOn();else if(!usb&&sim.powered)powerOff();
+  if(sim.powered&&sim.running&&!sim.crashed){sim.t+=20;try{PROG[S.task].step(HW,sim.st,sim.t);}catch(e){crash(e);}}
+  updateVisuals(false);
+}
+function ledLevel(c){
+  if(!sim.powered)return{b:0};
+  const N=sim.N,a=side(N,N.net(tc(c,'A'))),k=side(N,N.net(tc(c,'K')));
+  const hi=a.kind==='v33'?1:a.kind==='gpio'?(sim.out.get(a.gpio)??0):0;
+  const lo=k.kind==='gnd'?1:k.kind==='gpio'?1-(sim.out.has(k.gpio)?sim.out.get(k.gpio):1):0;
+  const R=[...a.res,...k.res].reduce((s,r)=>s+(r.val||220),0);
+  if(hi*lo<=0)return{b:0};
+  if(!R)return{b:Math.min(1.5,hi*lo*1.5),burn:true};
+  const I=1.3/R;return{b:hi*lo*Math.min(1.35,Math.sqrt(I/0.006))};
+}
+let lastPanel=0;
+function updateVisuals(force){
+  if(!sim.on)return;
+  for(const c of B().comps){
+    if(c.type==='led'){const{b,burn}=ledLevel(c),gl=document.getElementById('glow-'+c.id),dm=document.getElementById('dome-'+c.id);
+      if(gl)gl.setAttribute('opacity',Math.min(1,b).toFixed(2));if(dm)dm.setAttribute('fill',b>.04?`rgb(255,${Math.round(70+120*Math.min(1,b))},${Math.round(70+100*Math.min(1,b))})`:'#c92a2a');
+      if(burn&&!sim.warned.has(c.id)){sim.warned.add(c.id);log('⚠ '+c.name+' bez rezistora: prúd nie je obmedzený — LED aj pin sa prehrievajú.','e');}}
+    if(c.type==='btn'){const cp=document.getElementById('cap-'+c.id);if(cp)cp.setAttribute('fill',effPressed().has(c.id)?'#ff2e7e':'#5c636d');}
+    if(c.type==='pot'){const k=document.getElementById('knob-'+c.id);if(k)k.setAttribute('transform',`rotate(${-135+270*(sim.pot[c.id]??.5)})`);}
+    if(c.type==='probe'){const pl=document.getElementById('scope-'+c.id);if(pl){const tr=sim.trace;pl.setAttribute('points',tr.map((v,i)=>`${(-44+i*88/Math.max(1,tr.length-1)).toFixed(1)},${(14-v/3.3*42).toFixed(1)}`).join(' '));}}
+  }
+  const nu=document.getElementById('nousb');if(nu)nu.hidden=hasUsb();
+  const pl=document.getElementById('pwrled');if(pl)pl.setAttribute('fill',sim.powered?'#ff3b3b':'#4a1d1d');
+  const ps=document.getElementById('pcstat');if(ps){ps.textContent=pcStat();document.getElementById('pcstat2').textContent=pcStat2();}
+  if(sim.oledDirty||force){sim.oledDirty=false;for(const im of svg.querySelectorAll('image[id^="oimg-"]'))im.setAttribute('href',sim.oledOn&&sim.powered?sim.oledUrl:'');drawBigOled();}
+  const now=performance.now();if(force||now-lastPanel>120){lastPanel=now;renderReadout();drawScope();for(const c of B().comps)if(c.type==='pot')potLabel(c.id);}
+}
+function drawBigOled(){const cv=$('#oledbig');if(!cv)return;const x=cv.getContext('2d');x.fillStyle='#020406';x.fillRect(0,0,cv.width,cv.height);if(!sim.oledOn||!sim.oled||!sim.powered)return;const b=sim.oled.buf;x.fillStyle='#d6f3ff';for(let i=0;i<8192;i++)if(b[i])x.fillRect((i%128)*4,(i>>7)*4,3.4,3.4);}
+function drawScope(){const cv=$('#scopebig');if(!cv)return;const w=cv.width=cv.clientWidth*devicePixelRatio,h=cv.height=120*devicePixelRatio,x=cv.getContext('2d');x.fillStyle='#0b1a12';x.fillRect(0,0,w,h);x.strokeStyle='#1d3a28';x.lineWidth=1;for(let i=1;i<8;i++){x.beginPath();x.moveTo(i*w/8,0);x.lineTo(i*w/8,h);x.stroke();}for(let i=1;i<4;i++){x.beginPath();x.moveTo(0,i*h/4);x.lineTo(w,i*h/4);x.stroke();}
+  const tr=sim.trace;if(tr.length<2)return;x.strokeStyle='#46e08a';x.lineWidth=2*devicePixelRatio;x.beginPath();tr.forEach((v,i)=>{const px=i*w/(tr.length-1),py=h-6-(v/3.3)*(h-12);i?x.lineTo(px,py):x.moveTo(px,py);});x.stroke();x.fillStyle='#9fe8b8';x.font=`${12*devicePixelRatio}px JetBrains Mono,monospace`;x.fillText('3,3 V',4,14*devicePixelRatio);x.fillText('0 V',4,h-4);}
+function renderReadout(){
+  const r=$('#readout');if(!r)return;const v=sim.view||{};
+  let h=(v.big||[]).map(([l,val])=>`<div><div class="l">${esc(l)}</div><div class="v">${esc(val)}</div></div>`).join('');
+  if(v.aux){const t={on:'svieti trvalo',blink:'bliká',off:'nesvieti'}[v.aux];h+=`<div><div class="l">${esc(v.auxName)} (podľa programu)</div><span class="pill ${v.aux==='on'?'on':v.aux==='blink'?'on blink':''}">${t}</span></div>`;}
+  if(sim.crashed)h+=`<div><span class="pill" style="background:var(--err);color:#fff;border-color:var(--err)">program spadol</span></div>`;
+  if(!sim.powered)h=`<div><div class="l">Doska</div><span class="pill">bez napájania — pripoj USB</span></div>`;
+  else if(!sim.running)h=`<div><div class="l">Doska</div><span class="pill">program nebeží — ${S.thonny.interp!=='esp'?'nastav MicroPython (ESP32) v Thonny':'stlač Run (F5) v Thonny'}</span></div>`;
+  r.innerHTML=h;
+}
+function buildSimPanel(){
+  const p=$('#simpanel');p.hidden=false;const c=sim.cfg,t=S.task;
+  const pins=[];if(c.main&&TASKS[t].need.led>=2)pins.push('hlavná LED '+c.main+' (PWM)');if(TASKS[t].need.led)pins.push((t===3||t===4?'výstražná':'pomocná')+' LED '+c.aux);if(TASKS[t].need.btn)pins.push((t===1?'NAHOR ':'tlačidlo ')+c.up+(t===1?' · NADOL '+c.down:''));if(TASKS[t].need.pot)pins.push('ADC '+c.pot);if(TASKS[t].need.dht)pins.push('DHT '+c.dht);if(TASKS[t].need.oled)pins.push('I²C SDA 21 / SCL 22');if(t===5)pins.push('DAC '+c.dac);
+  const th=S.thonny;
+  p.innerHTML=`<h3>Симуляция</h3>
+  <div class="nousb" id="nousb" ${hasUsb()?'hidden':''}><b>Плата не подключена по USB.</b> Без кабеля нет питания и связи с Thonny — ничего не запустится.<br><button class="btn pri sm" id="nousb-btn" style="margin-top:6px">Подключить USB</button></div>
+  <details class="thonny" ${th.interp!=='esp'?'open':''}><summary>Thonny: <span id="th-sum">${esc(thSum())}</span></summary>
+  <p class="small muted" style="margin:6px 0 0">Návod 1.2: Spustiť → Nastaviť interpreter → MicroPython (ESP32) a COM port. Здесь можно потренировать эти шаги.</p>
+  <label for="th-int">Interpreter<select id="th-int"><option value="py3" ${th.interp==='py3'?'selected':''}>Local Python 3</option><option value="esp" ${th.interp==='esp'?'selected':''}>MicroPython (ESP32)</option></select></label>
+  <label for="th-port">Port<select id="th-port"><option value="auto" ${th.port==='auto'?'selected':''}>&lt; Try to detect port automatically &gt;</option><option value="com3" ${th.port==='com3'?'selected':''}>COM3 — Silicon Labs CP210x USB to UART</option><option value="com1" ${th.port==='com1'?'selected':''}>COM1 — Communications Port</option></select></label>
+  <label class="toggle"><input type="checkbox" id="th-main" ${th.main?'checked':''}> Uložené na zariadení ako main.py</label>
+  <p id="th-warn" class="small" style="margin:0;color:var(--warn);font-weight:600" ${th.interp==='esp'?'hidden':''}>Выбран Local Python 3 — код запустится на компьютере, а не на ESP32. Выбери MicroPython (ESP32).</p>
+  <button class="btn pri sm" id="th-run">▶ Run (F5)</button></details>
+  <p class="small muted" style="margin:8px 0 0">Программа из návodu с пинами: ${esc(pins.join(' · '))}</p>
+  <div class="readout" id="readout"></div><div class="ctl" id="simctl"></div>
+  ${TASKS[t].need.oled?`<div class="oledbox"><canvas id="oledbig" width="512" height="256"></canvas></div>`:''}
+  ${t===5?`<p class="small muted" style="margin:8px 0 4px">Osciloskop na sonde</p><div class="scopebox"><canvas id="scopebig"></canvas></div>`:''}
+  <p class="small muted" style="margin:10px 0 0">Shell (Thonny)</p><pre class="con" id="con"></pre>
+  <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" id="simre">↻ Сначала</button><button class="btn sm" id="simst">■ Стоп</button></div>`;
+  $('#simre').onclick=()=>simStart();$('#simst').onclick=()=>simStop();
+  $('#th-int').onchange=e=>{S.thonny.interp=e.target.value;$('#th-warn').hidden=e.target.value==='esp';$('#th-sum').textContent=thSum();saveSoon();updateVisuals(true);};$('#th-port').onchange=e=>{S.thonny.port=e.target.value;$('#th-sum').textContent=thSum();saveSoon();};
+  $('#nousb-btn').onclick=()=>connectUsb();
+  $('#th-main').onchange=e=>{S.thonny.main=e.target.checked;$('#th-sum').textContent=thSum();saveSoon();if(e.target.checked&&sim.running)log('main.py uložený na zariadení — spustí sa sám po zapnutí.','s');};
+  $('#th-run').onclick=()=>{if(sim.running&&!sim.crashed)log('KeyboardInterrupt — program zastavený, spúšťam znova','s');sim.running=false;thonnyRun();};
+  buildSimControls();
+}
+function buildSimControls(){
+  const el=$('#simctl');if(!el)return;const b=B();let h='';
+  for(const c of b.comps.filter(c=>c.type==='pot'))h+=`<label for="pot-${c.id}"><span class="row"><span>${esc(c.name)} — поверни</span><span class="mono" id="potv-${c.id}"></span></span><input type="range" id="pot-${c.id}" min="0" max="1000" value="${Math.round((sim.pot[c.id]??.5)*1000)}"></label>`;
+  if(b.comps.some(c=>c.type==='dht'))h+=`<label for="dht-t"><span class="row"><span>Teplota v miestnosti</span><span class="mono" id="dhtTv">${sim.dht.t} °C</span></span><input type="range" id="dht-t" min="0" max="50" step="1" value="${sim.dht.t}"></label><label for="dht-h"><span class="row"><span>Vlhkosť</span><span class="mono" id="dhtHv">${sim.dht.h} %RH</span></span><input type="range" id="dht-h" min="20" max="90" step="1" value="${sim.dht.h}"></label>`;
+  const btns=b.comps.filter(c=>c.type==='btn');
+  if(btns.length)h+=`<div class="holdbtns">${btns.map(c=>{const n1=sim.N&&sim.N.net(tc(c,'1l')),n2=sim.N&&sim.N.net(tc(c,'2l')),g=(n1&&n1.gpios[0])??(n2&&n2.gpios[0])??null;const role=S.task===1?(g===sim.cfg.up?' NAHOR':g===sim.cfg.down?' NADOL':''):'';return`<button class="hold" data-b="${c.id}">${esc(c.name)}${role}<br><span class="small">держи</span></button>`;}).join('')}</div>`;
+  el.innerHTML=h;
+  for(const c of b.comps.filter(c=>c.type==='pot')){const i=$('#pot-'+c.id);i.oninput=()=>{sim.pot[c.id]=i.value/1000;updateVisuals(true);potLabel(c.id);};potLabel(c.id);}
+  const dt=$('#dht-t'),dh=$('#dht-h');if(dt){dt.oninput=()=>{sim.dht.t=+dt.value;$('#dhtTv').textContent=dt.value+' °C';};dh.oninput=()=>{sim.dht.h=+dh.value;$('#dhtHv').textContent=dh.value+' %RH';};}
+  for(const hb of $$('.hold',el)){const id=hb.dataset.b;const on=e=>{e.preventDefault();pressBtn(id);hb.classList.add('down');updateVisuals(true);},off=()=>{sim.pressed.delete(id);hb.classList.remove('down');updateVisuals(true);};
+    hb.addEventListener('pointerdown',on);hb.addEventListener('pointerup',off);hb.addEventListener('pointerleave',off);hb.addEventListener('pointercancel',off);}
+}
+function potLabel(id){const l=$('#potv-'+id);if(!l||!sim.N)return;const c=compById(id),v=potV(c);l.textContent=(Math.round((sim.pot[id]??.5)*100))+' % · '+(v==null?'— V':v.toFixed(2)+' V');}
+function syncPotSlider(id){const i=$('#pot-'+id);if(i)i.value=Math.round(sim.pot[id]*1000);potLabel(id);}
+
+
+// ================= SCHEMY TAB (textbook-style sheets) =================
+const SCHEMY=(()=>{
+const W=900;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// ---------- primitives ----------
+const ST='stroke="#e6edf3" stroke-width="1.3" fill="none"',DS='stroke="#e6edf3" stroke-width="1.3" fill="none" stroke-dasharray="4 3"';
+const ln=(...p)=>`<polyline points="${p.map(q=>q.join(',')).join(' ')}" ${ST}/>`;
+const dl=(...p)=>`<polyline points="${p.map(q=>q.join(',')).join(' ')}" ${DS}/>`;
+const tx=(x,y,s,o='')=>`<text x="${x}" y="${y}" font-size="11" ${o}>${esc(s)}</text>`;
+const vt=(x,y,s,o='')=>`<text transform="translate(${x} ${y}) rotate(-90)" font-size="10.5" text-anchor="middle" ${o}>${esc(s)}</text>`;
+const dot=(x,y)=>`<circle cx="${x}" cy="${y}" r="2.7" fill="#e6edf3"/>`;
+function flag(x,y,s,dir){const w=68;
+  if(dir==='r')return{svg:`<polygon points="${x},${y-7} ${x+w},${y-7} ${x+w+8},${y} ${x+w},${y+7} ${x},${y+7}" ${ST}/>`+tx(x+w/2+1,y+4,s,'text-anchor="middle" font-size="10.5"'),tip:x+w+8};
+  return{svg:`<polygon points="${x},${y} ${x+8},${y-7} ${x+8+w},${y-7} ${x+8+w},${y+7} ${x+8},${y+7}" ${ST}/>`+tx(x+8+w/2,y+4,s,'text-anchor="middle" font-size="10.5"'),tip:x};}
+const gnd=(x,y)=>ln([x-10,y],[x+10,y])+tx(x,y+13,'GND','text-anchor="middle" font-size="10.5"')+`<line x1="${x-10}" y1="${y+3}" x2="${x+10}" y2="${y+3}" stroke="#e6edf3" stroke-width=".8"/>`;
+const pwrUp=(x,y)=>ln([x-5,y+8],[x,y],[x+5,y+8])+tx(x+8,y+5,'+3V3','font-size="10.5"');
+const pwrH=(x,y,dir)=>(dir==='l'?ln([x+8,y-5],[x,y],[x+8,y+5]):ln([x-8,y-5],[x,y],[x-8,y+5]))+tx(dir==='l'?x:x-24,y-9,'+3V3','font-size="10.5"');
+function resV(x,y0,len,name,val,dash){const r0=y0+(len-34)/2,L=dash?dl:ln;
+  return L([x,y0],[x,r0])+`<rect x="${x-4}" y="${r0}" width="8" height="34" ${dash?DS:ST}/>`+L([x,r0+34],[x,y0+len])+vt(x-10,r0+17,name)+vt(x+13,r0+17,val);}
+function ledV(x,y0,name){ // 44 tall, anode on top
+  return ln([x,y0],[x,y0+14])+`<polygon points="${x-7},${y0+14} ${x+7},${y0+14} ${x},${y0+27}" ${ST}/>`+ln([x-7,y0+27],[x+7,y0+27])+ln([x,y0+27],[x,y0+44])
+   +ln([x+9,y0+17],[x+16,y0+10])+ln([x+12,y0+10],[x+16,y0+10],[x+16,y0+14])+ln([x+9,y0+24],[x+16,y0+17])+ln([x+12,y0+17],[x+16,y0+17],[x+16,y0+21])
+   +vt(x-12,y0+21,name)+tx(x+5,y0+10,'A','font-size="9"')+tx(x+5,y0+38,'K','font-size="9"');}
+function swV(x,y0,name){ // 46 tall pushbutton
+  return ln([x,y0],[x,y0+13])+`<circle cx="${x}" cy="${y0+15}" r="2" ${ST}/><circle cx="${x}" cy="${y0+31}" r="2" ${ST}/>`+ln([x,y0+33],[x,y0+46])
+   +ln([x-6,y0+12],[x-6,y0+34])+ln([x-6,y0+23],[x-15,y0+23])+ln([x-15,y0+18],[x-15,y0+28])+tx(x+5,y0+18,'1','font-size="9"')+tx(x+5,y0+35,'2','font-size="9"')+vt(x-24,y0+23,name);}
+function capV(x,y0,name,val,dash){const L=dash?dl:ln;return L([x,y0],[x,y0+14])+L([x-9,y0+14],[x+9,y0+14])+L([x-9,y0+19],[x+9,y0+19])+L([x,y0+19],[x,y0+33])+tx(x+13,y0+13,name)+tx(x+13,y0+27,val);}
+// ---------- sub-circuits ----------
+function LED(ox,oy,gp,desc,n){const f=flag(ox,oy,gp,'r'),lx=ox+118;
+  return f.svg+tx(ox,oy-13,desc,'font-size="10.5"')+ln([f.tip,oy],[lx,oy])+resV(lx,oy,48,'R'+n,'220')+ledV(lx,oy+48,'LED'+n)+ln([lx,oy+92],[lx,oy+106])+gnd(lx,oy+106);}
+function BTN(ox,ny,gp,desc,n){const f=flag(ox,ny,gp,'r'),nx=ox+118;
+  return f.svg+tx(ox,ny-13,desc,'font-size="10.5"')+ln([f.tip,ny],[nx,ny])+dot(nx,ny)+resV(nx,ny-64,64,'R'+n,'PULL_UP',true)+pwrUp(nx,ny-64)+swV(nx,ny,'S'+n)+ln([nx,ny+46],[nx,ny+62])+gnd(nx,ny+62);}
+function POT(px,oy,gp,desc,n){const f=flag(px+36,oy+40,gp,'l'),m=oy+40;
+  return pwrUp(px,oy)+ln([px,oy],[px,oy+15])+`<rect x="${px-4}" y="${oy+15}" width="8" height="50" ${ST}/>`+ln([px,oy+65],[px,oy+100])+gnd(px,oy+100)
+   +ln([px+36,m],[px+6,m])+`<polygon points="${px+5},${m} ${px+13},${m-4} ${px+13},${m+4}" fill="#e6edf3"/>`+f.svg+tx(px+44,m-13,desc,'font-size="10.5"')
+   +vt(px-21,m,'P'+n)+vt(px-10,m,'10k')+tx(px+14,m+14,'bežec','font-size="9"');}
+function DAC(ox,oy,gp,desc){const f=flag(ox,oy,gp,'r'),cx=ox+150;
+  return f.svg+tx(ox,oy-13,desc,'font-size="10.5"')+ln([f.tip,oy],[cx,oy],[cx,oy+26])+tx(ox+96,oy-5,'Vout','font-size="10.5"')
+   +`<circle cx="${cx}" cy="${oy+40}" r="14" ${ST}/><path d="M${cx-9},${oy+40} q4.5,-10 9,0 t9,0" ${ST}/>`+ln([cx,oy+54],[cx,oy+80])+gnd(cx,oy+80)
+   +tx(cx+20,oy+37,'OSC1  osciloskop')+tx(cx+20,oy+51,'sonda +  hore, zem dole','font-size="9.5"');}
+function DHT(bx,by,gp){const p1=by+18,p2=by+42,p3=by+66,jx=bx+104,cx=bx+130,rx=bx+172,bus=by-34,f=flag(bx+198,p2,gp,'l');
+  return tx(bx,by-6,'SEN1','font-size="10"')+`<rect x="${bx}" y="${by}" width="76" height="84" ${ST}/>`+tx(bx,by+98,'DHT11 modul','font-size="10"')
+   +tx(bx+5,p1+4,'VDD (+)','font-size="10"')+tx(bx+5,p2+4,'DATA (out)','font-size="10"')+tx(bx+5,p3+4,'GND (−)','font-size="10"')
+   +tx(bx+84,p1-3,'1','font-size="9"')+tx(bx+84,p2-3,'2','font-size="9"')+tx(bx+84,p3-3,'3','font-size="9"')
+   +ln([bx+76,p1],[cx,p1])+dot(jx,p1)+ln([jx,p1],[jx,bus],[rx+28,bus])+pwrH(rx+28,bus,'r')+dot(rx,bus)
+   +resV(rx,bus,p2-bus,'R1','4k7',true)+dot(rx,p2)+ln([bx+76,p2],[f.tip,p2])+f.svg
+   +dl([cx,p1],[cx,p3+12])+capV(cx,p3+12,'C1','100n',true)+dl([cx,p3+45],[cx,p3+58])+gnd(cx,p3+58)
+   +ln([bx+76,p3],[jx-14,p3],[jx-14,p3+58])+gnd(jx-14,p3+58);}
+function OLED(fx,by,scl,sda){const ySda=by+55,ySci=by+76,fS=flag(fx,ySda,sda,'r'),fC=flag(fx,ySci,scl,'r'),r1=fx+106,r2=fx+150,bx=fx+186,top=by+124,
+    xs={GND:bx+16,VCC:bx+38,SCL:bx+60,SDA:bx+82},cx=bx+140;
+  let chk='';for(let i=0;i<8;i++)for(let j=0;j<4;j++)if((i+j)%2===0)chk+=`<rect x="${bx+18+i*10}" y="${top+12+j*10}" width="10" height="10" fill="#e6edf3"/>`;
+  return pwrH(fx+82,by,'l')+ln([fx+82,by],[xs.VCC,by])+dot(r1,by)+dot(r2,by)
+   +resV(r1,by,ySda-by,'R2','4k7',true)+dot(r1,ySda)+resV(r2,by,ySci-by,'R3','4k7',true)+dot(r2,ySci)
+   +fS.svg+fC.svg+tx(fx,ySda-12,'I²C dáta','font-size="10"')+tx(fx,ySci+19,'I²C hodiny','font-size="10"')
+   +ln([fS.tip,ySda],[xs.SDA,ySda],[xs.SDA,top])+ln([fC.tip,ySci],[xs.SCL,ySci],[xs.SCL,top])
+   +ln([xs.VCC,by],[xs.VCC,top])+dot(xs.VCC,by+28)+dl([xs.VCC,by+28],[cx,by+28],[cx,top+18])+capV(cx,top+18,'C2','100n',true)+dl([cx,top+51],[cx,top+88])+gnd(cx,top+88)
+   +ln([xs.GND,top],[xs.GND,top-20],[bx-12,top-20],[bx-12,top+88])+gnd(bx-12,top+88)
+   +Object.entries(xs).map(([n,x])=>vt(x-4,top-30,n,'font-size="9.5"')).join('')
+   +`<rect x="${bx}" y="${top}" width="116" height="62" ${ST}/>`+`<rect x="${bx+14}" y="${top+8}" width="88" height="46" ${ST}/>`+chk
+   +tx(bx,top+76,'OLED SSD1306 128×64','font-size="10"');}
+function note(x,y,lines){return tx(x,y,'Poznámka:')+lines.map((l,i)=>tx(x,y+14*(i+1),'- '+l)).join('');}
+function frame(H){let s=`<rect width="${W}" height="${H}" fill="#10161c"/><rect x="6" y="6" width="${W-12}" height="${H-12}" ${ST}/><rect x="22" y="22" width="${W-44}" height="${H-44}" ${ST}/>`;
+  for(let i=0;i<8;i++){const x=22+(W-44)*(i+.5)/8;s+=tx(x,18,String(i+1),'text-anchor="middle" font-size="12"')+tx(x,H-9,String(i+1),'text-anchor="middle" font-size="12"');if(i)s+=ln([22+(W-44)*i/8,6],[22+(W-44)*i/8,22])+ln([22+(W-44)*i/8,H-22],[22+(W-44)*i/8,H-6]);}
+  for(let i=0;i<5;i++){const y=22+(H-44)*(i+.5)/5;s+=tx(14,y+4,'ABCDE'[i],'text-anchor="middle" font-size="12"')+tx(W-14,y+4,'ABCDE'[i],'text-anchor="middle" font-size="12"');if(i)s+=ln([6,22+(H-44)*i/5],[22,22+(H-44)*i/5])+ln([W-22,22+(H-44)*i/5],[W-6,22+(H-44)*i/5]);}
+  return s;}
+const USB='ESP32 pripojený USB káblom k PC (Thonny)';
+const T=[
+ {n:1,t:'Jas LED tlačidlami',sk:'Regulácia jasu LED tlačidlami nahor a nadol. Pod 50 % bliká pomocná LED, pri 25 % svieti trvale.',ru:'Яркость LED кнопками вверх/вниз. Ниже 50 % вспомогательный LED мигает, при 25 % светит постоянно.',H:320,
+  draw:()=>LED(46,160,'GPIO 16','hlavná LED (PWM)',1)+LED(226,160,'GPIO 17','pomocná LED',2)+BTN(420,196,'GPIO 13','tlačidlo NAHOR',3)+BTN(640,196,'GPIO 14','tlačidlo NADOL',4)
+   +note(500,44,['R1, R2 = 220 Ω, anóda LED hore, katóda na GND','čiarkovaný R3, R4 = interný PULL_UP v ESP32','S3, S4 zapoj uhlopriečnymi vývodmi',USB]),
+  conn:[['GPIO 16','R1 → LED1'],['GPIO 17','R2 → LED2'],['GPIO 13','S3'],['GPIO 14','S4'],['GND','katódy LED, S3, S4']]},
+ {n:2,t:'Jas LED potenciometrom',sk:'Regulácia jasu LED potenciometrom. Nad 75 % bliká pomocná LED, pri 90 % svieti trvale.',ru:'Яркость LED потенциометром. Выше 75 % вспомогательный LED мигает, при 90 % светит постоянно.',H:320,
+  draw:()=>LED(46,160,'GPIO 16','hlavná LED (PWM)',1)+LED(226,160,'GPIO 17','pomocná LED',2)+POT(480,134,'GPIO 34','potenciometer – jas',1)
+   +note(500,44,['R1, R2 = 220 Ω','P1: kraje na +3V3 a GND, bežec (šípka) na GPIO 34','GPIO 34 je analógový vstup ADC1',USB]),
+  conn:[['GPIO 16','R1 → LED1'],['GPIO 17','R2 → LED2'],['GPIO 34','bežec P1'],['3V3','kraj P1'],['GND','kraj P1, katódy LED']]},
+ {n:3,t:'Teplota a vlhkosť, limit 40 %RH',sk:'Teplota a vlhkosť na displeji, obnova každé 2 s. Upozornenie pri vlhkosti nad 40 %RH.',ru:'Температура и влажность на дисплее, обновление каждые 2 с. Предупреждение при влажности выше 40 %RH.',H:440,lab:'výstražná LED (RH > 40 %)'},
+ {n:4,t:'Teplota a vlhkosť, limit 25 °C',sk:'Rovnaké zapojenie ako úloha 3, upozornenie pri teplote nad 25 °C.',ru:'Та же схема, что в úlohe 3, предупреждение при температуре выше 25 °C.',H:440,lab:'výstražná LED (T > 25 °C)'},
+ {n:5,t:'Generátor priebehov',sk:'Prepínanie aspoň 2 priebehov tlačidlom, amplitúda potenciometrom.',ru:'Кнопка переключает форму сигнала, потенциометр меняет амплитуду, выход DAC смотрим осциллографом.',H:500,
+  draw:()=>BTN(46,200,'GPIO 13','tlačidlo (priebeh)',1)+POT(330,146,'GPIO 34','potenciometer – amplitúda',1)+DAC(46,360,'GPIO 25','výstup DAC')
+   +OLED(480,170,'GPIO 22','GPIO 21')+note(500,44,['čiarkovaný R1 = interný PULL_UP v ESP32','R2, R3, C2 sú už na module displeja','DAC je len na GPIO 25 a 26 (Vout 0 – 3,3 V)',USB]),
+  conn:[['GPIO 13','S1'],['GPIO 34','bežec P1'],['GPIO 25','sonda OSC1'],['GPIO 22','SCL'],['GPIO 21','SDA'],['3V3','P1, VCC displeja'],['GND','S1, P1, OSC1, displej']]},
+ {n:6,t:'Napätie a pomocná LED',sk:'Napätie z potenciometra. Nad 2 V bliká pomocná LED, nad 2,5 V svieti trvale.',ru:'Напряжение потенциометра. Выше 2 V вспомогательный LED мигает, выше 2,5 V светит постоянно.',H:320,
+  draw:()=>LED(46,160,'GPIO 17','pomocná LED',1)+POT(330,134,'GPIO 34','potenciometer – meranie',1)
+   +note(500,44,['R1 = 220 Ω','P1: kraje na +3V3 a GND, bežec na GPIO 34','na bežci je 0 až 3,3 V',USB]),
+  conn:[['GPIO 17','R1 → LED1'],['GPIO 34','bežec P1'],['3V3','kraj P1'],['GND','kraj P1, katóda LED']]},
+ {n:7,t:'Napätie na displeji',sk:'Napätie z potenciometra na displeji vo Voltoch, nad 2,5 V upozornenie.',ru:'Напряжение на дисплее в вольтах, выше 2,5 V — предупреждение.',H:430},
+ {n:8,t:'5 pásiem v riadkoch displeja',sk:'Rozsah 0,15–3,15 V v 5 pásmach po 0,6 V, spodný riadok = najnižšia hodnota.',ru:'Диапазон 0,15–3,15 V делится на 5 зон по 0,6 V, нижняя строка — самая низкая зона. Схема как в úlohe 7.',H:430}
+];
+for(const t of T){
+  if(t.n===3||t.n===4){t.draw=()=>LED(46,160,'GPIO 17',t.lab,1)+DHT(220,236,'GPIO 4')+OLED(500,170,'GPIO 22','GPIO 21')
+     +note(500,44,['čiarkované R a C sú už na moduloch (DHT11, displej)','I²C: SDA → GPIO 21, SCL → GPIO 22','DHT11 čítaj najviac raz za 2 s',USB]);
+    t.conn=[['GPIO 17','R1 → LED1'],['GPIO 4','DATA DHT11'],['GPIO 22','SCL'],['GPIO 21','SDA'],['3V3','VDD DHT11, VCC displeja'],['GND','katóda LED, DHT11, displej']];}
+  if(t.n===7||t.n===8){t.draw=()=>POT(150,156,'GPIO 34','potenciometer – meranie',1)+OLED(470,170,'GPIO 22','GPIO 21')
+     +note(500,44,['P1: kraje na +3V3 a GND, bežec na GPIO 34','čiarkované R2, R3, C2 sú už na module displeja',t.n===8?'displej 128×64 = 8 riadkov, 5 pásiem po 0,6 V':'pri U > 2,5 V upozornenie na displeji',USB]);
+    t.conn=[['GPIO 34','bežec P1'],['GPIO 22','SCL'],['GPIO 21','SDA'],['3V3','kraj P1, VCC displeja'],['GND','kraj P1, GND displeja']];}
+}
+
+return{T,svg:t=>`<svg viewBox="0 0 ${W} ${t.H}" role="img" aria-label="Schéma zapojenia úlohy ${t.n}">${frame(t.H)}${t.draw()}</svg>`};
+})();
+function renderSchemy(){
+  const t=SCHEMY.T.find(x=>x.n===S.task),k=n=>n==='GND'?'g':n==='3V3'?'v':'p';
+  $('#schemybox').innerHTML=`<h2 style="font-size:clamp(24px,3vw,30px);margin:0 0 4px">Úloha ${t.n} · ${esc(t.t)}</h2>
+  <p style="margin:0 0 2px;font-weight:600;font-size:15px">${esc(t.sk)}</p><p class="muted" style="margin:0 0 12px;font-size:15px">${esc(t.ru)}</p>
+  <div class="schsheet">${SCHEMY.svg(t)}</div><p class="small muted" style="text-align:center;margin:8px 0 10px">Obr. ${t.n}: Schéma zapojenia úlohy ${t.n}</p>
+  <div class="sconn">${t.conn.map(([p,w])=>`<span><span class="ctag ${k(p)}">${esc(p)}</span>${esc(w)}</span>`).join('')}</div>
+  <p class="small muted" style="margin:12px 0 0">Ako v učebnici: štítok GPIO = pin dosky, šípka +3V3 = pin 3V3, značka GND = pin GND. Čiarkovane sú súčiastky, ktoré už sú v ESP32 alebo na module — tie nezapájaš.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" id="schbuild">Собрать эту схему на макетке</button></div>`;
+  $('#schbuild').onclick=()=>{setTab('lab');$('#solve').click();};
+}
+
+
+// ================= TASKS / CARD / ACTIONS =================
+function renderTasks(){
+  $('#tasks').innerHTML=Object.entries(TASKS).map(([n,t])=>{const w=S.prog.wire[n],c=S.prog.code[n];
+    return`<button class="chip" data-t="${n}" aria-pressed="${+n===S.task}"><b>Úloha ${n}${w||c?`<i>${w?'схема ✓':''}${w&&c?' · ':''}${c?'код ✓':''}</i>`:''}</b><span>${esc(t.t)}</span></button>`;}).join('');
+}
+$('#tasks').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;if(exam&&!exam.done){toast('Во время экзамена задачу менять нельзя');return;}setTask(+b.dataset.t);});
+function setTask(n){if(sim.on)simStop();S.task=n;sel=null;pend=null;lastMsg='';nameComps();lastAna=null;$('#results').hidden=true;if(S.checked[n])runCheck(false);renderTasks();renderCard();renderWS();renderSel();renderCode();if(S.tab==='schemy')renderSchemy();saveSoon();}
+function renderCard(){
+  const t=TASKS[S.task],need=Object.entries(t.need).map(([k,v])=>`<span>${v} × ${TNAME[k]}</span>`).join('')+(t.need.led?`<span>${t.need.led} × rezistor 220 Ω</span>`:'');
+  const hint=S.hints&&!exam;
+  const fb=S.fault&&S.fault.task===S.task?`<div class="nousb" style="margin:8px 0 4px"><b>Это учебная схема «Найди ошибку».</b> В ней специально спрятано ${S.fault.n} ${plural(S.fault.n,'ошибка','ошибки','ошибок')}, поэтому она работает неправильно. Найди и исправь их или посмотри правильную схему.<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" data-fb="check">Проверить схему</button><button class="btn sm" data-fb="solve">Показать решение</button></div></div>`:'';
+  $('#taskcard').innerHTML=`<h2>Úloha ${S.task}</h2>${fb}<p class="sk">${esc(t.sk)}</p><p class="ru">${esc(t.ru)}</p>
+  ${hint?`<div class="need">${need}</div>`:''}
+  ${hint?`<details><summary>Таблица соединений из návodu</summary><div class="scroll"><table class="stack"><thead><tr><th>Pin ESP32</th><th>Ide na</th><th>Druhý koniec</th></tr></thead><tbody>${t.spoje.map(r=>`<tr>${r.map(x=>`<td>${esc(S.rails?x:x.replace('cez + lištu','priamo na pin 3V3').replace('cez − lištu','priamo na pin GND'))}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`:''}`;
+}
+const PAL=[['led','LED','<circle cx="11" cy="9" r="6" fill="#d33"/><path d="M9 15v6M13 15v6" stroke="currentColor" stroke-width="1.6"/>'],
+ ['res','Rezistor','<rect x="4" y="8" width="14" height="6" rx="3" fill="#e2cfa8" stroke="#a88f5f"/><path d="M0 11h4M18 11h4" stroke="currentColor" stroke-width="1.6"/><path d="M8 8v6M11 8v6" stroke="#d32f2f" stroke-width="1.6"/>'],
+ ['btn','Tlačidlo','<rect x="4" y="4" width="14" height="14" rx="2" fill="#30353d"/><circle cx="11" cy="11" r="4" fill="#7a828c"/>'],
+ ['pot','Potenciometer','<circle cx="11" cy="10" r="8" fill="#2a63b5"/><circle cx="11" cy="10" r="4" fill="#eef1f4"/><path d="M11 10V6" stroke="#173a6b" stroke-width="2"/>'],
+ ['dht','DHT11','<rect x="3" y="2" width="16" height="18" rx="2" fill="#1f6fa6"/><rect x="6" y="4" width="10" height="9" fill="#7cc8ec"/>'],
+ ['oled','OLED','<rect x="1" y="3" width="20" height="16" rx="2" fill="#1d3c6e"/><rect x="3" y="5" width="16" height="9" fill="#000"/><path d="M5 8h8" stroke="#d6f3ff"/>'],
+ ['usb','USB kábel','<rect x="1" y="8" width="7" height="6" rx="1" fill="#3a4048"/><path d="M8 11h6" stroke="#4b555d" stroke-width="3"/><rect x="14" y="6" width="7" height="10" rx="1.5" fill="#c5ccd4" stroke="#8b939c"/>'],
+ ['probe','Osciloskop','<rect x="1" y="3" width="20" height="15" rx="3" fill="#3a3f47"/><path d="M3 12q3-7 5 0t5 0 5 0" stroke="#46e08a" fill="none" stroke-width="1.5"/>']];
+$('#palette').innerHTML=PAL.map(([k,n,ic])=>`<button data-add="${k}" title="Добавить: ${n}"><svg viewBox="0 0 22 22" aria-hidden="true">${ic}</svg>+ ${n}</button>`).join('');
+$('#palette').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;if(b.dataset.add==='usb'){connectUsb();bench.scrollTo({left:W*ZOOM,behavior:'smooth'});return;}const c=addComp(b.dataset.add);lastMsg=`Добавлено: <b>${esc(c.name)}</b>. Перетащи за корпус куда удобно.`;renderSel();});
+$('#undo').onclick=undo;
+$('#taskcard').addEventListener('click',e=>{const b=e.target.closest('[data-fb]');if(!b)return;$(b.dataset.fb==='check'?'#check':'#solve').click();});
+$('#clear').onclick=()=>{pushHist();S.boards[S.task]=emptyBoard();S.fault=null;renderCard();S.checked[S.task]=false;$('#results').hidden=true;sel=null;pend=null;changed();toast('Плата очищена (USB остался подключён). Отменить: ↶');};
+$('#railsT').onchange=e=>{pushHist();setRails(e.target.checked);toast(e.target.checked?'Шины + / − включены (как в návode)':'Шины убраны — питание прямо с пинов 3V3 и GND платы');saveSoon();};
+$('#hints').onchange=e=>{S.hints=e.target.checked;renderCard();renderWS();renderSel();saveSoon();};
+$('#check').onclick=()=>{if(exam&&!exam.done){toast('На экзамене проверка — по кнопке «Сдать»');return;}pend=null;const A=runCheck(true);renderWS();$('#results').scrollIntoView({behavior:'smooth',block:innerWidth<1081?'start':'nearest'});if(!A.errs&&!A.warns)toast('Ошибок нет — запускай симуляцию');};
+$('#mcheck').onclick=()=>$('#check').click();
+$('#mrun').onclick=()=>$('#run').click();
+$('#run').onclick=()=>{if(sim.on){simStop();return;}simStart();$('#simpanel').scrollIntoView({behavior:'smooth',block:innerWidth<1081?'start':'nearest'});};
+$('#solve').onclick=()=>{if(exam&&!exam.done)return;if(sim.on)simStop();loadBoard(REF(S.task),true);S.fault=null;renderCard();S.checked[S.task]=true;runCheck(false);renderWS();toast('Решение из návodu загружено. Вернуть своё: ↶ Отменить');};
+$('#fault').onclick=()=>{if(exam&&!exam.done)return;if(sim.on)simStop();const n=Math.random()<.5?1:2,{b}=makeFault(S.task,n);loadBoard(b,false);S.fault={task:S.task,n};renderCard();S.checked[S.task]=false;$('#results').hidden=true;lastAna=null;renderWS();
+  lastMsg=`<b>Найди ${n} ${plural(n,'ошибку','ошибки','ошибок')}</b> в схеме úlohy ${S.task}. Сначала найди сам, потом нажми «Проверить схему».`;renderSel();toast('Схема с ошибками загружена');};
+
+// ================= EXAM =================
+$('#exam').onclick=()=>{if(exam&&!exam.done)return;startExam();};
+function startExam(){
+  if(sim.on)simStop();const t=1+Math.floor(Math.random()*8);S.task=t;pushHist();S.boards[t]={comps:[],wires:[],seq:1};S.fault=null;S.checked[t]=false;lastAna=null;
+  exam={task:t,end:Date.now()+20*60000,done:false};$('#results').hidden=true;
+  ['#check','#solve','#fault','#exam'].forEach(s=>$(s).disabled=true);
+  renderTasks();renderCard();renderWS();renderSel();renderExam();exam.tm=setInterval(renderExam,1000);
+  $('#taskcard').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function renderExam(){
+  const c=$('#examcard');if(!exam){c.hidden=true;return;}c.hidden=false;
+  if(exam.done){c.innerHTML=`<h3>Экзамен: Úloha ${exam.task}</h3><div class="readout"><div><div class="l">Баллы</div><div class="v">${exam.score} / 100</div></div><div><div class="l">Время</div><div class="v">${exam.used}</div></div></div><p class="small">${exam.score>=90?'Отлично — так и собирай завтра.':exam.score>=60?'Почти. Посмотри ошибки ниже и запусти симуляцию.':'Разбери ошибки ниже, потом попробуй ещё раз.'}</p><button class="btn sm" id="exclose">Закрыть</button>`;$('#exclose').onclick=()=>{exam=null;renderExam();renderCard();renderWS();};return;}
+  const left=Math.max(0,exam.end-Date.now()),m=Math.floor(left/60000),s=Math.floor(left%60000/1000);
+  c.innerHTML=`<h3>Экзамен: Úloha ${exam.task}</h3><p class="small muted" style="margin:2px 0 6px">Подсказки и проверка выключены. Собери схему и сдай.</p><div class="timer">${m}:${String(s).padStart(2,'0')}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn pri" id="exsub">Сдать</button><button class="btn sm" id="exabort">Прервать</button></div>`;
+  $('#exsub').onclick=submitExam;$('#exabort').onclick=()=>{clearInterval(exam.tm);exam=null;['#check','#solve','#fault','#exam'].forEach(s=>$(s).disabled=false);renderExam();renderCard();renderWS();renderSel();};
+  if(left<=0)submitExam();
+}
+function submitExam(){
+  clearInterval(exam.tm);const A=analyze();lastAna=A;exam.done=true;const miss=A.items.filter(i=>i.title.startsWith('Не хватает')).length;const sc=B().wires.length?Math.max(0,100-A.errs*20-A.warns*5-miss*30):0;exam.score=sc;
+  const used=Date.now()-(exam.end-20*60000);exam.used=Math.floor(used/60000)+':'+String(Math.floor(used%60000/1000)).padStart(2,'0');
+  S.prog.exam[exam.task]=Math.max(S.prog.exam[exam.task]||0,sc);if(!A.errs){S.prog.wire[exam.task]=true;}
+  ['#check','#solve','#fault','#exam'].forEach(s=>$(s).disabled=false);S.checked[S.task]=true;renderResults(A,true);renderExam();renderTasks();renderCard();renderWS();saveSoon();
+}
+
+// ================= CODE TAB =================
+let codeMode='fill';const codeSel={},bugSt={};
+function filled(t){return CODE[t].replace(/\[\[(\w+)\]\]/g,(_,k)=>BL[k][0]);}
+function seedShuffle(arr,seed){const a=arr.slice();let s=[...seed].reduce((x,c)=>x*31+c.charCodeAt(0)|0,7)>>>0||1;for(let i=a.length-1;i>0;i--){s=s*16807%2147483647;const j=s%(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
+const KW=new Set(['import','from','def','while','if','elif','else','for','in','return','try','except','not','and','or','True','False','None','is','pass']);
+function hl(src){let o='',i=0;while(i<src.length){const ch=src[i];
+  if(ch==='#'){o+=`<span class="cm">${esc(src.slice(i))}</span>`;break;}
+  if(ch==='"'){const j=src.indexOf('"',i+1);const e=j<0?src.length:j+1;o+=`<span class="st">${esc(src.slice(i,e))}</span>`;i=e;continue;}
+  if(/[A-Za-z_]/.test(ch)){let j=i;while(j<src.length&&/\w/.test(src[j]))j++;const w=src.slice(i,j);o+=KW.has(w)?`<span class="kw">${w}</span>`:esc(w);i=j;continue;}
+  o+=esc(ch);i++;}return o;}
+function renderCode(){
+  $$('#codeseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===codeMode));
+  const t=S.task,box=$('#codebox'),side=$('#codeside');
+  if(codeMode==='fill'){
+    const st=codeSel[t]||(codeSel[t]={});const lines=CODE[t].split('\n');
+    box.innerHTML=`<h2 style="font-size:24px;margin:0 0 6px">Úloha ${t}: доплни пропуски</h2><p class="muted small" style="margin:0 0 10px">Это решение из návodu. Выбери правильные значения в розовых полях и нажми «Проверить».</p>
+    <div class="code" id="cfill">${lines.map((ln,i)=>`<div class="ln"><span class="n">${i+1}</span><span>${ln.split(/(\[\[\w+\]\])/).map(seg=>{const m=seg.match(/^\[\[(\w+)\]\]$/);if(!m)return hl(seg);const k=m[1],opts=seedShuffle(BL[k].slice(0,-1),k+t);
+      return`<select data-k="${k}" aria-label="пропуск ${k}" class="${st.checked?(st[k]===BL[k][0]?'r':'w'):''}"><option value="">· · ·</option>${opts.map(o=>`<option ${st[k]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`;}).join('')}</span></div>`).join('')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn pri" id="cchk">Проверить</button><button class="btn" id="cshow">Показать ответы</button><button class="btn" id="creset">Сбросить</button></div>`;
+    const keys=[...new Set([...CODE[t].matchAll(/\[\[(\w+)\]\]/g)].map(m=>m[1]))];
+    const right=keys.filter(k=>st[k]===BL[k][0]).length;
+    side.innerHTML=st.checked?`<h3 style="font-size:20px">${right} из ${keys.length} верно</h3><ol class="why">${keys.map(k=>`<li class="${st[k]===BL[k][0]?'r':'w'}"><b class="mono">${esc(BL[k][0])}</b> — ${esc(BL[k][BL[k].length-1])}</li>`).join('')}</ol>`:
+      `<h3 style="font-size:20px">Как работать</h3><p class="small">В каждом розовом поле одно правильное значение. Объяснения появятся после проверки.</p><p class="small">Пропусков в úlohe ${t}: <b>${keys.length}</b>.</p><p class="small muted">Пороговые значения вынесены в константы в начале программы — на экзамене числа могут быть другими.</p>`;
+    $$('#cfill select').forEach(s=>s.onchange=()=>{st[s.dataset.k]=s.value;st.checked=false;s.className='';});
+    $('#cchk').onclick=()=>{st.checked=true;if(keys.every(k=>st[k]===BL[k][0])&&!st.shown){S.prog.code[t]=true;renderTasks();saveSoon();toast('Úloha '+t+': код верный ✓');}renderCode();};
+    $('#cshow').onclick=()=>{keys.forEach(k=>st[k]=BL[k][0]);st.checked=true;st.shown=true;renderCode();};
+    $('#creset').onclick=()=>{codeSel[t]={};renderCode();};
+  }else if(codeMode==='bug'){
+    const list=BUGS[t],bs=bugSt[t]||(bugSt[t]={i:Math.floor(Math.random()*list.length),found:false,tries:0});
+    const good=filled(t),[find,rep,why]=list[bs.i],bad=good.replace(find,rep),gl=good.split('\n'),bl=bad.split('\n');
+    const diff=new Set();bl.forEach((l,i)=>{if(l!==gl[i])diff.add(i);});
+    box.innerHTML=`<h2 style="font-size:24px;margin:0 0 6px">Úloha ${t}: найди строку с ошибкой</h2><p class="muted small" style="margin:0 0 10px">В программе ровно одна ошибка. Нажми на строку, где она спрятана.</p>
+    <div class="code pick" id="cbug">${bl.map((l,i)=>`<div class="ln${bs.found&&diff.has(i)?' good':''}" data-i="${i}"><span class="n">${i+1}</span><span>${hl(l)}</span></div>`).join('')}</div>`;
+    side.innerHTML=bs.found?`<h3 style="font-size:20px">Нашёл${bs.tries>1?' с '+bs.tries+'-й попытки':' с первой попытки'}</h3><p>${esc(why)}</p><p class="small muted" style="margin-bottom:4px">Правильно:</p><div class="code" style="padding:8px 0">${[...diff].map(i=>`<div class="ln"><span class="n">${i+1}</span><span>${hl(gl[i]||'')}</span></div>`).join('')}</div><button class="btn pri" id="bnext" style="margin-top:10px">Следующая ошибка</button>`:
+      `<h3 style="font-size:20px">Ошибка ${bs.i+1} из ${list.length}</h3><p class="small">Подумай, что из этого сломает программу: пины, пороги, порядок условий, sleep, show().</p><p class="small muted">Попыток: ${bs.tries}</p><button class="btn sm" id="bskip">Другая ошибка</button>`;
+    $('#cbug').onclick=e=>{const ln=e.target.closest('.ln');if(!ln||bs.found)return;bs.tries++;const i=+ln.dataset.i;if(diff.has(i)){bs.found=true;renderCode();}else{ln.classList.add('bad','miss');setTimeout(()=>ln.classList.remove('miss'),400);side.querySelector('.muted').textContent='Попыток: '+bs.tries+' — эта строка в порядке.';}};
+    const nx=()=>{bugSt[t]={i:(bs.i+1)%list.length,found:false,tries:0};renderCode();};
+    if($('#bnext'))$('#bnext').onclick=nx;if($('#bskip'))$('#bskip').onclick=nx;
+  }else{
+    const A=analyze(),c=codePins(A.roles);let code=filled(t);
+    const rep=[[/PWM\(Pin\(16\)/,`PWM(Pin(${c.main})`],[/pomocna = Pin\(17,/,`pomocna = Pin(${c.aux},`],[/alarm = Pin\(17,/,`alarm = Pin(${c.aux},`],[/btn_hore = Pin\(13, Pin\.IN, Pin\.PULL_UP\)/,c.extUp?`btn_hore = Pin(${c.up}, Pin.IN)`:`btn_hore = Pin(${c.up}, Pin.IN, Pin.PULL_UP)`],[/btn_dole = Pin\(14, Pin\.IN, Pin\.PULL_UP\)/,c.extDown?`btn_dole = Pin(${c.down}, Pin.IN)`:`btn_dole = Pin(${c.down}, Pin.IN, Pin.PULL_UP)`],[/btn = Pin\(13, Pin\.IN, Pin\.PULL_UP\)/,c.extUp?`btn = Pin(${c.up}, Pin.IN)`:`btn = Pin(${c.up}, Pin.IN, Pin.PULL_UP)`],[/ADC\(Pin\(34\)\)/,`ADC(Pin(${c.pot}))`],[/DHT11\(Pin\(4\)\)/,`DHT11(Pin(${c.dht}))`],[/DAC\(Pin\(25\)\)/,`DAC(Pin(${c.dac}))`]];
+    for(const[re,s]of rep)code=code.replace(re,s);
+    const changedPins=Object.entries(TASKS[t].pins).filter(([k,v])=>c[k]!=null&&c[k]!==v);
+    box.innerHTML=`<h2 style="font-size:24px;margin:0 0 6px">Úloha ${t}: код под твою схему</h2><p class="muted small" style="margin:0 0 10px">${B().wires.length?'Пины взяты из твоей схемы на вкладке «Сборка схемы».':'Плата пустая — показан код с пинами из návodu.'} Сохрани на плату как <span class="mono">main.py</span>${TASKS[t].need.oled?' и добавь файл <span class="mono">ssd1306.py</span>':''}.</p>
+    <div class="code">${code.split('\n').map((l,i)=>`<div class="ln"><span class="n">${i+1}</span><span>${hl(l)}</span></div>`).join('')}</div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" id="ccopy">Скопировать код</button></div>`;
+    side.innerHTML=`<h3 style="font-size:20px">Пины в этом коде</h3><table><tbody>${Object.entries({main:'Hlavná LED',aux:t===3||t===4?'Výstražná LED':'Pomocná LED',up:t===5?'Tlačidlo':'Tlačidlo NAHOR',down:'Tlačidlo NADOL',pot:'Potenciometer',dht:'DHT11',dac:'DAC výstup'}).filter(([k])=>TASKS[t].pins[k]!=null).map(([k,n])=>`<tr><td>${n}</td><td class="mono">GPIO ${c[k]}${c[k]!==TASKS[t].pins[k]?' <span class="muted">(návod: '+TASKS[t].pins[k]+')</span>':''}</td></tr>`).join('')}${TASKS[t].need.oled?'<tr><td>OLED</td><td class="mono">SDA 21 · SCL 22</td></tr>':''}</tbody></table>
+    ${changedPins.length?'<p class="small">Часть пинов отличается от návodu — код подстроен под твою схему.</p>':''}${A.errs?`<p class="small" style="color:var(--err)">В схеме ${A.errs} ${plural(A.errs,'ошибка','ошибки','ошибок')} — сначала исправь их на вкладке «Сборка схемы».</p>`:''}`;
+    $('#ccopy').onclick=async()=>{try{await navigator.clipboard.writeText(code);toast('Код скопирован');}catch(e){toast('Не удалось скопировать — выдели текст вручную');}};
+  }
+}
+$('#codeseg').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;codeMode=b.dataset.m;renderCode();});
+
+// ================= QUIZ =================
+let Q=null;
+function startQuiz(){const idx=QUIZ.map((_,i)=>i).sort(()=>Math.random()-.5).slice(0,10);Q={idx,i:0,score:0,ans:null,wrong:[],opts:idx.map(i=>QUIZ[i][1].map((_,j)=>j).sort(()=>Math.random()-.5))};renderQuiz();}
+function renderQuiz(){
+  const el=$('#quiz');
+  if(!Q){el.innerHTML=`<div class="card"><h2 style="font-size:30px">Теория к семестральке</h2><p>10 случайных вопросов из ${QUIZ.length}: пины ESP32, резисторы, PWM, АЦП/ЦАП, I²C, OLED, DHT11, логика кода. После каждого ответа — объяснение по návodu и учебнику Gašpar, Ďuďák.</p>${S.prog.quizBest?`<p class="muted">Лучший результат: ${S.prog.quizBest} / 10</p>`:''}<button class="btn pri" id="qstart">Начать</button></div>`;$('#qstart').onclick=startQuiz;return;}
+  if(Q.i>=Q.idx.length){S.prog.quizBest=Math.max(S.prog.quizBest||0,Q.score);saveSoon();
+    el.innerHTML=`<div class="card"><h2 style="font-size:34px">${Q.score} / 10</h2><p>${Q.score>=9?'Отлично, теорию знаешь.':Q.score>=6?'Неплохо. Повтори вопросы ниже.':'Стоит повторить шпаргалку и пройти ещё раз.'}</p>
+    ${Q.wrong.length?`<h3 style="font-size:19px;margin:14px 0 8px">Где были ошибки</h3><ol class="why">${Q.wrong.map(i=>`<li class="w"><b>${esc(QUIZ[i][0])}</b><br>Ответ: ${esc(QUIZ[i][1][0])}. ${esc(QUIZ[i][2])}</li>`).join('')}</ol>`:''}
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" id="qagain">Ещё 10 вопросов</button></div></div>`;$('#qagain').onclick=startQuiz;return;}
+  const qi=Q.idx[Q.i],q=QUIZ[qi],ord=Q.opts[Q.i];
+  el.innerHTML=`<div class="card q"><div style="display:flex;justify-content:space-between;gap:10px;font-size:14px" class="muted"><span>Вопрос ${Q.i+1} из 10</span><span>Верно: ${Q.score}</span></div><div class="bar" style="margin-top:6px"><i style="width:${Q.i*10}%"></i></div>
+  <h2>${esc(q[0])}</h2><div class="opts">${ord.map(j=>`<button data-j="${j}" class="${Q.ans!=null?(j===0?'r':j===Q.ans?'w':''):''}" ${Q.ans!=null?'disabled':''}>${esc(q[1][j])}</button>`).join('')}</div>
+  ${Q.ans!=null?`<div class="expl"><b>${Q.ans===0?'Верно.':'Неверно.'}</b> ${esc(q[2])}</div><button class="btn pri" id="qnext" style="margin-top:12px">${Q.i===9?'Результат':'Дальше'}</button>`:''}</div>`;
+  $$('.opts button',el).forEach(b=>b.onclick=()=>{if(Q.ans!=null)return;Q.ans=+b.dataset.j;if(Q.ans===0)Q.score++;else Q.wrong.push(qi);renderQuiz();});
+  if($('#qnext'))$('#qnext').onclick=()=>{Q.i++;Q.ans=null;renderQuiz();};
+}
+
+// ================= SHEET =================
+function renderSheet(){
+  const T=(head,rows,cls='stack')=>`<div class="scroll"><table class="${cls}"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  $('#sheet').innerHTML=`
+  <div class="card"><h3>Пины из návodu</h3>${T(['Деталь','Pin','Заметка'],[['Hlavná LED (PWM)','GPIO 16','220 Ω на анод, K → GND'],['Pomocná / výstražná LED','GPIO 17','220 Ω на анод, K → GND'],['Tlačidlo NAHOR / prepínač','GPIO 13','второй вывод (по диагонали) → GND, Pin.PULL_UP'],['Tlačidlo NADOL','GPIO 14','→ GND, Pin.PULL_UP'],['Potenciometer (bežec)','GPIO 34','края → 3V3 и GND; ADC1 = 32–39'],['DHT11 out','GPIO 4','+ → 3V3, − → GND; не 34–39'],['OLED SDA / SCL','GPIO 21 / 22','VCC → 3V3, GND → GND'],['DAC výstup','GPIO 25','DAC только 25 и 26'],['Napájanie','3V3, GND','через lišty; никогда 5 V на GPIO']])}</div>
+  <div class="card"><h3>USB и Thonny (návod 1.2)</h3>${T(['Шаг','Что сделать'],[['1. USB-кабель','плата ↔ компьютер: питание 5 V (на плате → 3,3 V) и связь с Thonny'],['2. Interpreter','Spustiť → Nastaviť interpreter → MicroPython (ESP32)'],['3. Port','COM-порт платы (CP210x / CH340) или автоопределение'],['4. Run (F5)','программа запускается на плате, print() идёт в Shell'],['5. main.py','Uložiť na zariadenie ako main.py — тогда запускается сама после включения'],['Plotter','Zobraziť → Plotter рисует числа из print()']])}<p class="small muted">Ошибки: «No module named machine» — выбран Local Python 3. Плата не найдена — нет USB или не тот порт. Совет: провода переставляй при отключённом USB.</p></div>
+  <div class="card"><h3>Чего избегать</h3>${T(['Пины','Почему'],[['GPIO 6–11 (CLK, D0–D3, CMD)','flash-память — нельзя'],['TX, RX (1, 3)','связь с Thonny по USB'],['0, 2, 5, 12, 15','strapping: влияют на старт'],['34–39, VP, VN','только вход, без pull-up: на LED не работают'],['ADC2 (4, 12–15, 25–27)','как аналоговый вход не работают с WiFi'],['EN','reset платы']])}<p class="small muted">Быстрое правило: LED и кнопки — 13, 14, 16–19, 23, 26, 27. Аналог — 32–35. Дисплей всегда 21 и 22.</p></div>
+  <div class="card"><h3>Резисторы</h3>${T(['Деталь','Резистор','Почему'],[['LED красный/жёлтый/зелёный','220 Ω в серию','(3,3 − 2,0) / 0,006 ≈ 217 Ω'],['LED синий/белый','100 Ω','на резисторе остаётся только 0,3 V'],['Кнопка + PULL_UP','не нужен','внутренний pull-up ≈ 45 kΩ'],['Кнопка на 34–39','10 kΩ на 3V3','нет внутреннего pull-up'],['Potenciometer','не нужен','сам резистор, ток 0,33 mA'],['DHT11 модуль (3 pin)','не нужен','pull-up на модуле'],['DHT11 голый (4 pin)','10 kΩ DATA → 3V3','линии данных нужен pull-up'],['OLED модуль','не нужен','pull-up I²C на модуле']])}
+  <p class="small"><b>Цвета:</b> 220 Ω = ${BANDNM[220]} · 100 Ω = ${BANDNM[100]} · 330 Ω = ${BANDNM[330]} · 1 kΩ = ${BANDNM[1000]} · 10 kΩ = ${BANDNM[10000]}</p></div>
+  <div class="card"><h3>Частые ошибки</h3>${T(['Симптом','Причина → решение'],[['LED не светит','перевёрнут или нет GND → длинная ножка к GPIO, проверь провод на GND'],['Кнопка срабатывает сама','нет PULL_UP или сигнал и GND на одной паре ножек → по диагонали'],['Один клик = несколько шагов','нет проверки перехода 1 → 0 / дребезг → predtym, 20–200 ms'],['ImportError: ssd1306','нет файла ssd1306.py → добавь библиотеку'],['OSError: ENODEV','SDA/SCL перепутаны или дисплей без питания → 21, 22, 3V3'],['OSError у DHT','чтение чаще раза в 2 s или не тот пин → GPIO 4, sleep(2)'],['Потенциометр всегда 0 или max','бегунок не на GPIO или нет 3V3 → средний на 34, края на 3V3/GND'],['Мигает, но кнопки не работают','time.sleep() блокирует → ticks_ms'],['Экран не меняется','нет oled.show()']])}</div>
+  <div class="card"><h3>MicroPython: самое нужное</h3><div class="code" style="font-size:13px">${[
+   'from machine import Pin, PWM, ADC, DAC, I2C','led = PWM(Pin(16), freq=1000)','led.duty_u16(32768)          # 0–65535, 50 %','p = Pin(17, Pin.OUT); p.value(1)','btn = Pin(13, Pin.IN, Pin.PULL_UP)   # stlačené = 0','pot = ADC(Pin(34)); pot.atten(ADC.ATTN_11DB)','pot.read_u16()               # 0–65535','u = pot.read_u16() * 3.3 / 65535','dac = DAC(Pin(25)); dac.write(128)   # 0–255','i2c = I2C(0, sda=Pin(21), scl=Pin(22))','oled = ssd1306.SSD1306_I2C(128, 64, i2c)','oled.fill(0); oled.text("Ahoj", 0, 0); oled.show()','senzor = dht.DHT11(Pin(4)); senzor.measure()','t = senzor.temperature(); h = senzor.humidity()','if time.ticks_diff(time.ticks_ms(), posledne) >= 250:'].map((l,i)=>`<div class="ln"><span class="n">${i+1}</span><span>${hl(l)}</span></div>`).join('')}</div></div>
+  <div class="card"><h3>Úlohy и детали</h3>${T(['Úloha','Детали','Пины'],Object.entries(TASKS).map(([n,t])=>[n+' · '+esc(t.t),Object.entries(t.need).map(([k,v])=>v+'× '+TNAME[k]).join(', '),Object.entries(t.pins).map(([k,v])=>({main:'LED ',aux:'LED ',up:'TL ',down:'TL ',pot:'POT ',dht:'DHT ',dac:'DAC '}[k]+v)).join(', ')+(t.need.oled?', OLED 21/22':'')]))}</div>
+  <div class="card"><h3>Теория в цифрах</h3>${T(['Что','Значение'],[['PWM strieda','D = τ / T; 1:3 = 25 %; U_ср = D · 3,3 V'],['ADC ESP32','12 бит (0–4095), read_u16 → 0–65535, мин. ≈ 0,1 V'],['DAC ESP32','8 бит, 0–255 ≈ 0–3,3 V, GPIO 25/26'],['LSB','FS / (2ⁿ − 1); 8 бит, 5 V → ≈ 20 mV'],['Делитель','Vout = Vin · R2 / (R1 + R2)'],['I²C','SDA + SCL, pull-up, 7-бит адрес, 100/400 kHz'],['DHT11','3–5 V, 20–80 % ±5 %, 0–50 °C ±2 °C, макс. 1 Hz'],['OLED 128×64','8 строк × 16 символов, y = r · 8'],['GPIO drive','по умолчанию 20 mA (DRIVE_2)']])}</div>`;
+}
+
+// ================= TABS / INIT =================
+function setTab(t){S.tab=t;document.body.classList.toggle('inlab',t==='lab');$('#mbar').hidden=t!=='lab';$$('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));['lab','code','quiz','schemy','sheet'].forEach(x=>$('#tab-'+x).hidden=x!==t);$('#tasks').hidden=!(t==='lab'||t==='code'||t==='schemy');if(t==='code')renderCode();if(t==='schemy')renderSchemy();if(t==='quiz')renderQuiz();if(t==='lab'){fitIfNeeded();}saveSoon();}
+$$('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+let fitted=false;function fitIfNeeded(){if(!fitted&&bench.clientWidth>0){fitZoom();fitted=true;if(W*ZOOM>bench.clientWidth)bench.scrollLeft=(W*ZOOM-bench.clientWidth)*.45;}}
+function boot(data){
+  try{const d=data&&data.boards?data:JSON.parse(localStorage.getItem('esp32lab.v1')||'null');if(d){Object.assign(S,{task:d.task||1,boards:d.boards||{},hints:d.hints!==false,prog:{wire:{},code:{},quizBest:0,exam:{},...(d.prog||{})},checked:d.checked||{},fault:d.fault||null,tab:d.tab||'lab',thonny:{interp:'esp',port:'auto',main:true,...(d.thonny||{})}});
+    if((d.v||0)<3){S.thonny={interp:'esp',port:'auto',main:true};for(const b of Object.values(S.boards)){normWires(b);if(b.comps&&b.comps.length&&!b.wires.some(w=>w.usb))b.wires.push({id:'w'+(b.seq=(b.seq||1)+1),a:'U:board',b:'U:pc',usb:true});}}
+    if((d.v||0)<4){S.rails=false;for(const k of Object.keys(S.boards)){const prev=S.task;S.task=+k;stripRails(S.boards[k]);S.task=prev;}}else S.rails=!!d.rails;
+    S.v=4;}}catch(e){}
+  for(const b of Object.values(S.boards)){normWires(b);}
+  for(const b of Object.values(S.boards))for(const w of b.wires)if(!w.col)w.col=WCOL[(+w.id.replace(/\D/g,'')||0)%WCOL.length];
+  if(!Object.keys(S.boards).length){const{b}=makeFault(1,2);S.boards[1]={...b,assisted:false};S.fault={task:1,n:2};lastMsg='<b>Пример:</b> в схеме úlohy 1 спрятаны 2 ошибки. Найди их или нажми «Проверить схему». «Очистить» — собрать с нуля.';}
+  $('#hints').checked=S.hints;$('#railsT').checked=S.rails;nameComps();renderTasks();renderCard();renderSheet();
+  if(S.checked[S.task])runCheck(false);
+  renderWS();renderSel();setTab(S.tab||'lab');fitIfNeeded();
+  new ResizeObserver(()=>{if(!fitted)fitIfNeeded();}).observe(bench);
+  window.claude?.hot?.snapshot?.(()=>({v:S.v,rails:S.rails,thonny:S.thonny,task:S.task,boards:S.boards,hints:S.hints,prog:S.prog,checked:S.checked,fault:S.fault,tab:S.tab}));
+}
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??null);
+
+}
+</script>
+</body>
+</html>

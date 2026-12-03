@@ -634,31 +634,33 @@ CODE[8]=`import time
 import ssd1306
 from machine import Pin, I2C, ADC
 
-${ZMERAJ}
-
-U_MIN = 0.15
-U_MAX = 3.15
-POCET = 5
-SIRKA = (U_MAX - U_MIN) / [[pocet]]          # 0,6 V
+pot = ADC(Pin(34))                 # potenciometer
+pot.atten(ADC.ATTN_11DB)           # rozsah 0 az 3,3 V
 
 i2c = I2C(0, sda=Pin(21), scl=Pin(22))
 oled = ssd1306.SSD1306_I2C(128, 64, i2c)
 
 while True:
-    u = zmeraj_napatie()
+    u = pot.read_u16() * [[vref]] / 65535    # napatie vo voltoch
+
     oled.fill(0)
-    oled.text("U = {:.2f} V".format(u), 0, 0)
-    if U_MIN <= u <= U_MAX:
-        pasmo = [[minf]](POCET - 1, int((u - [[umin]]) / SIRKA))
+    oled.text("U = {:.2f} V".format(u), 0, 0)  # horny riadok
+
+    if u < 0.15 [[orf]] u > 3.15:
+        oled.text("Mimo rozsahu", 0, 16)
     else:
-        pasmo = None
-        oled.text("Mimo rozsahu", 0, 12)
-    for k in range(POCET):
-        riadok = [[row]]                      # pasmo 0 = spodny riadok
-        dol = U_MIN + k * SIRKA
-        oled.text("{:.2f}-{:.2f}".format(dol, dol + SIRKA), 0, riadok * [[px]])
-        if k == pasmo:
-            oled.text("{:.2f}V".format(u), 80, riadok * 8)
+        if u < [[b1]]:
+            riadok = [[r0]]      # pasmo 0 = spodny riadok
+        elif u < 1.35:
+            riadok = 6      # pasmo 1
+        elif u < 1.95:
+            riadok = 5      # pasmo 2
+        elif u < 2.55:
+            riadok = 4      # pasmo 3
+        else:
+            riadok = 3      # pasmo 4 = najvyssie
+        oled.text("{:.2f} V".format(u), 0, riadok * [[px]])
+
     oled.show()
     time.sleep_ms(200)`;
 
@@ -699,10 +701,9 @@ const BL={
  oh:['64','2','8','Высота 64 px (8 строк по 8 px).'],
  fmt:['"{:.2f} V"','u','"%d V"','text() принимает только строку: "{:.2f} V".format(u) → «2.08 V».'],
  cmp7:['>','<','==','Превышение = больше лимита.'],
- pocet:['POCET','4','3.0','Ширина зоны = 3 V / 5 = 0,6 V.'],
- minf:['min','max','int','min(4, …) не даёт зоне стать 5 при u = 3,15 V (зон всего 0–4).'],
- umin:['U_MIN','U_MAX','0','Зона считается от начала диапазона: (u − 0,15) / 0,6.'],
- row:['7 - k','k','3 + k','Нижняя строка (7) = самая низкая зона 0 → riadok = 7 − k.'],
+ orf:['or','and','Mimo rozsahu = меньше 0,15 ИЛИ больше 3,15. С and условие никогда не выполнится — число не бывает одновременно меньше 0,15 и больше 3,15.'],
+ b1:['0.75','0.6','0.15','Pásmo 0 = 0,15–0,75 V (ширина 3 V / 5 = 0,6 V), значит первая граница 0,15 + 0,6 = 0,75.'],
+ r0:['7','0','3','Pásmo 0 (самое низкое) — в нижней строке 7 (y = 56). Строка 0 — самая верхняя, там «U = …».'],
  px:['8','16','1','Строка r имеет y = r × 8 пикселей.']
 };
 
@@ -741,10 +742,11 @@ const BUGS={
     ['    oled.text("{:.2f} V".format(u), 0, 16)','    oled.text(u, 0, 16)','text() требует строку, а u — float → TypeError.'],
     ['    if u > LIMIT:','    if u > 25:','Лимит указан как 25 вместо константы 2.5 → предупреждение никогда не появится.'],
     ['    oled.show()','    pass','Нет show() — на дисплее ничего не меняется.']],
- 8:[['        riadok = 7 - k                      # pasmo 0 = spodny riadok','        riadok = k                      # pasmo 0 = spodny riadok','Самая низкая зона окажется в верхней строке (0), а по заданию нижняя строка = наименьшее значение.'],
-    ['        pasmo = min(POCET - 1, int((u - U_MIN) / SIRKA))','        pasmo = int((u - U_MIN) / SIRKA)','При u = 3,15 V получится зона 5, которой нет (0–4) — значение никуда не выведется.'],
-    ['SIRKA = (U_MAX - U_MIN) / POCET          # 0,6 V','SIRKA = (U_MAX - U_MIN) / 4          # 0,6 V','Деление на 4 даёт 0,75 V — зоны не совпадают с заданием (5 по 0,6 V).'],
-    ['        oled.text("{:.2f}-{:.2f}".format(dol, dol + SIRKA), 0, riadok * 8)','        oled.text("{:.2f}-{:.2f}".format(dol, dol + SIRKA), 0, riadok)','y = riadok, а не riadok × 8 → все строки налезают друг на друга в верхних 8 px.']]
+ 8:[['        oled.text("{:.2f} V".format(u), 0, riadok * 8)','        oled.text("{:.2f} V".format(u), 0, riadok)','y = riadok, а не riadok × 8 → значение всегда в верхних 8 px, поверх «U = …», а не в строке своей зоны.'],
+    ['    if u < 0.15 or u > 3.15:','    if u < 0.15 and u > 3.15:','С and условие никогда не выполнится: «Mimo rozsahu» не появится, а 3,3 V попадёт в верхнюю зону.'],
+    ['            riadok = 7      # pasmo 0 = spodny riadok','            riadok = 0      # pasmo 0 = spodny riadok','Строка 0 — самая верхняя, там уже «U = …». По заданию нижняя строка (7) = самая низкая зона.'],
+    ['    u = pot.read_u16() * 3.3 / 65535    # napatie vo voltoch','    u = pot.read_u16()    # napatie vo voltoch','Нет пересчёта в вольты: u = 0–65535, поэтому всегда «Mimo rozsahu».'],
+    ['    oled.show()','    pass','Нет oled.show() — текст остаётся в буфере, экран не меняется.']]
 };
 
 // ---------- quiz ----------
@@ -1489,9 +1491,10 @@ const PROG={
       o.fill(0);o.text('Napatie:',0,0);o.text(fmt(u,2)+' V',0,16);if(u>2.5){o.text('!! POZOR !!',0,40);o.text('U > 2.5 V',0,52);}o.show();
       sim.view={big:[['Napätie U',fmt(u,2)+' V'],['Upozornenie',u>2.5?'ÁNO':'nie']]};}},
  8:{init(h){h.adc(sim.cfg.pot);return{o:h.oledInit(),n:0};},
-    step(h,s,t){if(t<s.n)return;s.n=t+200;const c=sim.cfg;let sum=0;for(let i=0;i<16;i++)sum+=h.adc(c.pot);const u=sum/16*3.3/65535,o=s.o;
-      o.fill(0);o.text('U = '+fmt(u,2)+' V',0,0);let pas=null;if(u>=0.15&&u<=3.15)pas=Math.min(4,Math.floor((u-0.15)/0.6));else o.text('Mimo rozsahu',0,12);
-      for(let k=0;k<5;k++){const r=7-k,dol=0.15+k*0.6;o.text(fmt(dol,2)+'-'+fmt(dol+0.6,2),0,r*8);if(k===pas)o.text(fmt(u,2)+'V',80,r*8);}o.show();
+    step(h,s,t){if(t<s.n)return;s.n=t+200;const c=sim.cfg;const u=h.adc(c.pot)*3.3/65535,o=s.o;
+      o.fill(0);o.text('U = '+fmt(u,2)+' V',0,0);let pas=null;
+      if(u<0.15||u>3.15)o.text('Mimo rozsahu',0,16);else{pas=u<0.75?0:u<1.35?1:u<1.95?2:u<2.55?3:4;o.text(fmt(u,2)+' V',0,(7-pas)*8);}
+      o.show();
       sim.view={big:[['Napätie U',fmt(u,2)+' V'],['Pásmo',pas==null?'mimo':String(pas)],['Riadok',pas==null?'–':String(7-pas)]]};}}
 };
 function p34(h,s,t,task){
@@ -1816,14 +1819,14 @@ function renderCode(){
   const t=S.task,box=$('#codebox'),side=$('#codeside');
   if(codeMode==='fill'){
     const st=codeSel[t]||(codeSel[t]={});const lines=CODE[t].split('\n');
-    box.innerHTML=`<h2 style="font-size:24px;margin:0 0 6px">Úloha ${t}: доплни пропуски</h2><p class="muted small" style="margin:0 0 10px">Это решение из návodu. Выбери правильные значения в розовых полях и нажми «Проверить».</p>
+    box.innerHTML=`<h2 style="font-size:24px;margin:0 0 6px">Úloha ${t}: доплни пропуски</h2><p class="muted small" style="margin:0 0 10px">${t===8?'Упрощённая версия решения из návodu: зоны через if/elif, без SIRKA и цикла for.':'Это решение из návodu.'} Выбери правильные значения в розовых полях и нажми «Проверить».</p>
     <div class="code" id="cfill">${lines.map((ln,i)=>`<div class="ln"><span class="n">${i+1}</span><span>${ln.split(/(\[\[\w+\]\])/).map(seg=>{const m=seg.match(/^\[\[(\w+)\]\]$/);if(!m)return hl(seg);const k=m[1],opts=seedShuffle(BL[k].slice(0,-1),k+t);
       return`<select data-k="${k}" aria-label="пропуск ${k}" class="${st.checked?(st[k]===BL[k][0]?'r':'w'):''}"><option value="">· · ·</option>${opts.map(o=>`<option ${st[k]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`;}).join('')}</span></div>`).join('')}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn pri" id="cchk">Проверить</button><button class="btn" id="cshow">Показать ответы</button><button class="btn" id="creset">Сбросить</button></div>`;
     const keys=[...new Set([...CODE[t].matchAll(/\[\[(\w+)\]\]/g)].map(m=>m[1]))];
     const right=keys.filter(k=>st[k]===BL[k][0]).length;
     side.innerHTML=st.checked?`<h3 style="font-size:20px">${right} из ${keys.length} верно</h3><ol class="why">${keys.map(k=>`<li class="${st[k]===BL[k][0]?'r':'w'}"><b class="mono">${esc(BL[k][0])}</b> — ${esc(BL[k][BL[k].length-1])}</li>`).join('')}</ol>`:
-      `<h3 style="font-size:20px">Как работать</h3><p class="small">В каждом розовом поле одно правильное значение. Объяснения появятся после проверки.</p><p class="small">Пропусков в úlohe ${t}: <b>${keys.length}</b>.</p><p class="small muted">Пороговые значения вынесены в константы в начале программы — на экзамене числа могут быть другими.</p>`;
+      `<h3 style="font-size:20px">Как работать</h3><p class="small">В каждом розовом поле одно правильное значение. Объяснения появятся после проверки.</p><p class="small">Пропусков в úlohe ${t}: <b>${keys.length}</b>.</p>${t===8?'<p class="small muted">Границы зон записаны прямо в if/elif: 0,75 · 1,35 · 1,95 · 2,55 V (шаг 0,6 V). Pásmo 0 → нижняя строка 7.</p>':'<p class="small muted">Пороговые значения вынесены в константы в начале программы — на экзамене числа могут быть другими.</p>'}`;
     $$('#cfill select').forEach(s=>s.onchange=()=>{st[s.dataset.k]=s.value;st.checked=false;s.className='';});
     $('#cchk').onclick=()=>{st.checked=true;if(keys.every(k=>st[k]===BL[k][0])&&!st.shown){S.prog.code[t]=true;renderTasks();saveSoon();toast('Úloha '+t+': код верный ✓');}renderCode();};
     $('#cshow').onclick=()=>{keys.forEach(k=>st[k]=BL[k][0]);st.checked=true;st.shown=true;renderCode();};

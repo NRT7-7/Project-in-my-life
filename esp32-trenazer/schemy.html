@@ -38,7 +38,7 @@ section.task h2{font-size:clamp(24px,3.2vw,32px)}
 .conn{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:14.5px;align-items:center}
 .conn span.it{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
 .tag{display:inline-block;font:700 12.5px/1 "JetBrains Mono",monospace;color:#fff;border-radius:6px;padding:5px 8px;white-space:nowrap}
-.tag.g{background:var(--gnd)}.tag.v{background:var(--v33)}.tag.p{background:var(--gpio)}
+.tag.g{background:var(--gnd)}.tag.v{background:var(--v33)}.tag.p{background:var(--gpio)}.tag.x{background:#7a5af0}
 footer{color:var(--muted);font-size:14px;padding:6px 0 40px}
 @media print{nav{display:none}section.task{break-inside:avoid}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
@@ -47,7 +47,7 @@ footer{color:var(--muted);font-size:14px;padding:6px 0 40px}
 <div class="wrap">
 <header>
   <h1>Schémy zapojenia všetkých 8 úloh</h1>
-  <p>Nakreslené ako v učebnici: signál prichádza zo štítku GPIO, šípka +3V3 je pin 3V3 dosky, značka GND je pin GND dosky. Na schéme je presne to, čo zapájaš, s rovnakými názvami ako v trenažéri (LED1, R1, S1, P1, SEN1, OSC1). Doska je pripojená USB káblom k počítaču s Thonny.</p>
+  <p>Nakreslené ako v učebnici: signál prichádza zo štítku GPIO, šípka +3V3 je pin 3V3 dosky, značka GND je pin GND dosky. Na schéme je presne to, čo zapájaš, s rovnakými názvami ako v trenažéri (LED1, R1, S1, P1, SEN1, C1, OSC1). Rezistory 4k7 a kondenzátory 100n (104) pri displeji a DHT11 sú podľa učebnice (Obr. 11.1, 12.6). Doska je pripojená USB káblom k počítaču s Thonny.</p>
 </header>
 <nav id="nav" aria-label="Úlohy"></nav>
 <main id="main"></main>
@@ -93,21 +93,26 @@ function DAC(ox,oy,gp,desc){const f=flag(ox,oy,gp,'r'),cx=ox+150;
   return f.svg+tx(ox,oy-13,desc,'font-size="10.5"')+ln([f.tip,oy],[cx,oy],[cx,oy+26])+tx(ox+96,oy-5,'Vout','font-size="10.5"')
    +`<circle cx="${cx}" cy="${oy+40}" r="14" ${ST}/><path d="M${cx-9},${oy+40} q4.5,-10 9,0 t9,0" ${ST}/>`+ln([cx,oy+54],[cx,oy+80])+gnd(cx,oy+80)
    +tx(cx+20,oy+37,'OSC1')+tx(cx+58,oy+37,'osciloskop')+tx(cx+20,oy+51,'sonda +  hore, zem dole','font-size="9.5"');}
-function DHT(bx,by,gp){const p1=by+18,p2=by+42,p3=by+66,f=flag(bx+150,p1,gp,'l');
+function DHT(bx,by,gp,rN,cN){const p1=by+18,p2=by+42,p3=by+66,jx=bx+104,cx=bx+130,rx=bx+172,bus=by-34,f=flag(bx+198,p1,gp,'l');
   return tx(bx,by-6,'SEN1','font-size="10"')+`<rect x="${bx}" y="${by}" width="76" height="84" ${ST}/>`+tx(bx,by+98,'DHT11 modul','font-size="10"')
    +tx(bx+5,p1+4,'out (DATA)','font-size="10"')+tx(bx+5,p2+4,'+ (VCC)','font-size="10"')+tx(bx+5,p3+4,'− (GND)','font-size="10"')
    +tx(bx+84,p1-3,'1','font-size="9"')+tx(bx+84,p2-3,'2','font-size="9"')+tx(bx+84,p3-3,'3','font-size="9"')
-   +ln([bx+76,p1],[f.tip,p1])+f.svg+ln([bx+76,p2],[bx+132,p2])+pwrH(bx+132,p2,'r')+ln([bx+76,p3],[bx+104,p3],[bx+104,p3+40])+gnd(bx+104,p3+40);}
-function OLED(fx,by,scl,sda){const ySda=by+55,ySci=by+76,fS=flag(fx,ySda,sda,'r'),fC=flag(fx,ySci,scl,'r'),bx=fx+150,top=by+124,
-    xs={GND:bx+16,VCC:bx+38,SCL:bx+60,SDA:bx+82};
+   +ln([bx+76,p1],[f.tip,p1])+f.svg+dot(rx,p1)
+   +ln([bx+76,p2],[cx,p2],[cx,p3+12])+dot(jx,p2)+capV(cx,p3+12,cN,'100n')+ln([cx,p3+45],[cx,p3+58])+gnd(cx,p3+58)
+   +ln([jx,p2],[jx,bus],[rx+28,bus])+pwrH(rx+28,bus,'r')+dot(rx,bus)+resV(rx,bus,p1-bus,rN,'4k7')
+   +ln([bx+76,p3],[bx+92,p3],[bx+92,p3+58])+gnd(bx+92,p3+58);}
+function OLED(fx,by,scl,sda,rSda,rScl,cN){const ySda=by+55,ySci=by+76,fS=flag(fx,ySda,sda,'r'),fC=flag(fx,ySci,scl,'r'),r1=fx+106,r2=fx+150,bx=fx+186,top=by+124,
+    xs={GND:bx+16,VCC:bx+38,SCL:bx+60,SDA:bx+82},cx=bx+140;
   let chk='';for(let i=0;i<8;i++)for(let j=0;j<4;j++)if((i+j)%2===0)chk+=`<rect x="${bx+18+i*10}" y="${top+12+j*10}" width="10" height="10" fill="#e6edf3"/>`;
-  return pwrH(fx+82,by,'l')+ln([fx+82,by],[xs.VCC,by],[xs.VCC,top])
+  return pwrH(fx+82,by,'l')+ln([fx+82,by],[xs.VCC,by])+dot(r1,by)+dot(r2,by)
+   +resV(r1,by,ySda-by,rSda,'4k7')+dot(r1,ySda)+resV(r2,by,ySci-by,rScl,'4k7')+dot(r2,ySci)
    +fS.svg+fC.svg+tx(fx,ySda-12,'I²C dáta','font-size="10"')+tx(fx,ySci+19,'I²C hodiny','font-size="10"')
    +ln([fS.tip,ySda],[xs.SDA,ySda],[xs.SDA,top])+ln([fC.tip,ySci],[xs.SCL,ySci],[xs.SCL,top])
+   +ln([xs.VCC,by],[xs.VCC,top])+dot(xs.VCC,by+28)+ln([xs.VCC,by+28],[cx,by+28],[cx,top+18])+capV(cx,top+18,cN,'100n')+ln([cx,top+51],[cx,top+88])+gnd(cx,top+88)
    +ln([xs.GND,top],[xs.GND,top-20],[bx-12,top-20],[bx-12,top+88])+gnd(bx-12,top+88)
    +Object.entries(xs).map(([n,x])=>vt(x-4,top-30,n,'font-size="9.5"')).join('')
    +`<rect x="${bx}" y="${top}" width="116" height="62" ${ST}/>`+`<rect x="${bx+14}" y="${top+8}" width="88" height="46" ${ST}/>`+chk
-   +tx(bx,top+76,'OLED SSD1306 128×64 (modul)','font-size="10"');}
+   +tx(bx,top+76,'OLED SSD1306 128×64','font-size="10"');}
 function note(x,y,lines){return tx(x,y,'Poznámka:')+lines.map((l,i)=>tx(x,y+14*(i+1),'- '+l)).join('');}
 function frame(H){let s=`<rect width="${W}" height="${H}" fill="#10161c"/><rect x="6" y="6" width="${W-12}" height="${H-12}" ${ST}/><rect x="22" y="22" width="${W-44}" height="${H-44}" ${ST}/>`;
   for(let i=0;i<8;i++){const x=22+(W-44)*(i+.5)/8;s+=tx(x,18,String(i+1),'text-anchor="middle" font-size="12"')+tx(x,H-9,String(i+1),'text-anchor="middle" font-size="12"');if(i)s+=ln([22+(W-44)*i/8,6],[22+(W-44)*i/8,22])+ln([22+(W-44)*i/8,H-22],[22+(W-44)*i/8,H-6]);}
@@ -127,8 +132,8 @@ const T=[
  {n:4,t:'Teplota a vlhkosť, limit 25 °C',sk:'Rovnaké zapojenie ako úloha 3, upozornenie pri teplote nad 25 °C.',ru:'Та же схема, что в úlohe 3, предупреждение при температуре выше 25 °C.',H:440,lab:'výstražná LED (T > 25 °C)'},
  {n:5,t:'Generátor priebehov',sk:'Prepínanie aspoň 2 priebehov tlačidlom, amplitúda potenciometrom.',ru:'Кнопка переключает форму сигнала, потенциометр меняет амплитуду, выход DAC смотрим осциллографом.',H:500,
   draw:()=>BTN(46,200,'GPIO 13','tlačidlo (priebeh)',1)+POT(330,146,'GPIO 34','potenciometer – amplitúda',1)+DAC(46,360,'GPIO 25','výstup DAC')
-   +OLED(500,170,'GPIO 22','GPIO 21')+note(500,44,['S1: vývod 1.l na GPIO 13, 2.r na GND, pull-up interný','DAC je len na GPIO 25 a 26 (Vout 0 – 3,3 V)','displej: SCL → GPIO 22, SDA → GPIO 21',USB]),
-  conn:[['GPIO 13','S1 (vývod 1.l)'],['GPIO 34','bežec P1'],['GPIO 25','sonda OSC1'],['GPIO 22','SCL displeja'],['GPIO 21','SDA displeja'],['3V3','kraj P1, VCC displeja'],['GND','S1 (2.r), druhý kraj P1, zem OSC1, GND displeja']]},
+   +OLED(500,170,'GPIO 22','GPIO 21','R1','R2','C1')+note(500,40,['S1: vývod 1.l na GPIO 13, 2.r na GND, pull-up interný','R1, R2 = zvyšovacie rezistory 4k7 pre zbernicu I²C','C1 = blokovací kondenzátor 100n (104) pri displeji','DAC je len na GPIO 25 a 26 (Vout 0 – 3,3 V)',USB]),
+  conn:[['GPIO 13','S1 (vývod 1.l)'],['GPIO 34','bežec P1'],['GPIO 25','sonda OSC1'],['GPIO 22','SCL displeja'],['GPIO 21','SDA displeja'],['3V3','kraj P1, VCC displeja, R1, R2'],['GND','S1 (2.r), druhý kraj P1, zem OSC1, GND displeja'],['R1 4k7','SDA ↔ +3V3'],['R2 4k7','SCL ↔ +3V3'],['C1 100n','VCC ↔ GND displeja']]},
  {n:6,t:'Napätie a pomocná LED',sk:'Napätie z potenciometra. Nad 2 V bliká pomocná LED, nad 2,5 V svieti trvale.',ru:'Напряжение потенциометра. Выше 2 V вспомогательный LED мигает, выше 2,5 V светит постоянно.',H:320,
   draw:()=>LED(46,160,'GPIO 17','pomocná LED',1)+POT(330,134,'GPIO 34','potenciometer – meranie',1)
    +note(500,44,['R1 = 220 Ω','P1: kraje na +3V3 a GND, bežec na GPIO 34','na bežci je 0 až 3,3 V',USB]),
@@ -137,14 +142,14 @@ const T=[
  {n:8,t:'5 pásiem v riadkoch displeja',sk:'Rozsah 0,15–3,15 V v 5 pásmach po 0,6 V, spodný riadok = najnižšia hodnota.',ru:'Диапазон 0,15–3,15 V делится на 5 зон по 0,6 V, нижняя строка — самая низкая зона. Схема как в úlohe 7.',H:430}
 ];
 for(const t of T){
-  if(t.n===3||t.n===4){t.draw=()=>LED(46,160,'GPIO 17',t.lab,1)+DHT(220,236,'GPIO 4')+OLED(500,170,'GPIO 22','GPIO 21')
-     +note(500,44,['SEN1 = modul DHT11, piny out, +, −; pull-up je na module','displej: SCL → GPIO 22, SDA → GPIO 21','DHT11 čítaj najviac raz za 2 s',USB]);
-    t.conn=[['GPIO 17','R1 → anóda LED1'],['GPIO 4','out SEN1'],['GPIO 22','SCL displeja'],['GPIO 21','SDA displeja'],['3V3','+ SEN1, VCC displeja'],['GND','katóda LED1, − SEN1, GND displeja']];}
-  if(t.n===7||t.n===8){t.draw=()=>POT(150,156,'GPIO 34','potenciometer – meranie',1)+OLED(470,170,'GPIO 22','GPIO 21')
-     +note(500,44,['P1: kraje na +3V3 a GND, bežec na GPIO 34','displej: SCL → GPIO 22, SDA → GPIO 21',t.n===8?'displej 128×64 = 8 riadkov, 5 pásiem po 0,6 V':'pri U > 2,5 V upozornenie na displeji',USB]);
-    t.conn=[['GPIO 34','bežec P1'],['GPIO 22','SCL displeja'],['GPIO 21','SDA displeja'],['3V3','kraj P1, VCC displeja'],['GND','druhý kraj P1, GND displeja']];}
+  if(t.n===3||t.n===4){t.draw=()=>LED(46,160,'GPIO 17',t.lab,1)+DHT(220,236,'GPIO 4','R2','C1')+OLED(500,170,'GPIO 22','GPIO 21','R3','R4','C2')
+     +note(500,40,['SEN1 = modul DHT11 (out, +, −), R2 = zvyšovací rezistor 4k7','R3, R4 = zvyšovacie rezistory 4k7 pre zbernicu I²C','C1, C2 = blokovacie kondenzátory 100n (104) pri moduloch','napájacie napätie displeja max. 3,3 V',USB]);
+    t.conn=[['GPIO 17','R1 → anóda LED1'],['GPIO 4','out SEN1'],['GPIO 22','SCL displeja'],['GPIO 21','SDA displeja'],['3V3','+ SEN1, VCC displeja, R2, R3, R4'],['GND','katóda LED1, − SEN1, GND displeja, C1, C2'],['R2 4k7','out SEN1 ↔ +3V3'],['R3 4k7','SDA ↔ +3V3'],['R4 4k7','SCL ↔ +3V3'],['C1 100n','+ ↔ − SEN1'],['C2 100n','VCC ↔ GND displeja']];}
+  if(t.n===7||t.n===8){t.draw=()=>POT(150,156,'GPIO 34','potenciometer – meranie',1)+OLED(470,170,'GPIO 22','GPIO 21','R1','R2','C1')
+     +note(500,40,['P1: kraje na +3V3 a GND, bežec na GPIO 34','R1, R2 = zvyšovacie rezistory 4k7 pre zbernicu I²C','C1 = blokovací kondenzátor 100n (104) pri displeji',t.n===8?'displej 128×64 = 8 riadkov, 5 pásiem po 0,6 V':'pri U > 2,5 V upozornenie na displeji',USB]);
+    t.conn=[['GPIO 34','bežec P1'],['GPIO 22','SCL displeja'],['GPIO 21','SDA displeja'],['3V3','kraj P1, VCC displeja, R1, R2'],['GND','druhý kraj P1, GND displeja, C1'],['R1 4k7','SDA ↔ +3V3'],['R2 4k7','SCL ↔ +3V3'],['C1 100n','VCC ↔ GND displeja']];}
 }
-const kind=n=>n==='GND'?'g':n==='3V3'?'v':'p';
+const kind=n=>n==='GND'?'g':n==='3V3'?'v':/^GPIO/.test(n)?'p':'x';
 document.getElementById('nav').innerHTML=T.map(t=>`<a href="#u${t.n}">Úloha ${t.n}</a>`).join('');
 document.getElementById('main').innerHTML=T.map(t=>`<section class="task" id="u${t.n}">
   <h2>Úloha ${t.n} · ${esc(t.t)}</h2><p class="sk">${esc(t.sk)}</p><p class="ru">${esc(t.ru)}</p>

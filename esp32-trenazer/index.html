@@ -173,7 +173,7 @@ ol.why li.r::marker{color:var(--ok)}ol.why li.w::marker{color:var(--err)}
 .sconn{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:14.5px;align-items:center}
 .sconn>span{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
 .ctag{display:inline-block;font:700 12.5px/1 "JetBrains Mono",monospace;color:#fff;border-radius:6px;padding:5px 8px}
-.ctag.g{background:#3b4650}.ctag.v{background:#e5484d}.ctag.p{background:#2f74f0}
+.ctag.g{background:#3b4650}.ctag.v{background:#e5484d}.ctag.p{background:#2f74f0}.ctag.x{background:#7a5af0}
 /* svg */
 #ws text{font-family:"JetBrains Mono",ui-monospace,monospace}
 #ws .plab{font-size:11px;fill:#e9edf1;text-anchor:middle}
@@ -321,13 +321,16 @@ const CT={
   pot:{pre:'P',nm:'Potenciometer',terms:{E1:[-30,44,'krajný vývod 1'],W:[0,44,'bežec — stredný vývod (SIG)'],E2:[30,44,'krajný vývod 2']},box:[-38,-30,76,80]},
   dht:{pre:'SEN',nm:'DHT11 modul',terms:{out:[-24,44,'out — dáta'],vcc:[0,44,'+ — napájanie'],gnd:[24,44,'− — GND']},box:[-34,-40,68,90]},
   oled:{pre:'OLED',nm:'OLED SSD1306',terms:{GND:[-39,66,'GND'],VCC:[-13,66,'VCC — napájanie'],SCL:[13,66,'SCL — hodiny I²C'],SDA:[39,66,'SDA — dáta I²C']},box:[-76,-54,152,122]},
+  cap:{pre:'C',nm:'Kondenzátor',terms:{'1':[-12,30,'vývod 1'],'2':[12,30,'vývod 2']},box:[-18,-22,36,56]},
   probe:{pre:'OSC',nm:'Osciloskop',terms:{p:[-22,48,'sonda (+) — meraný signál'],g:[22,48,'zem sondy (−)']},box:[-52,-40,104,94]}
 };
-const TNAME={led:'LED',btn:'tlačidlo',pot:'potenciometer',dht:'DHT11',oled:'OLED displej',probe:'osciloskop (sonda)',res:'rezistor'};
-const RVALS=[100,220,330,1000,10000];
-const rtxt=v=>v>=1000?(v/1000)+' kΩ':v+' Ω';
-const BANDS={100:['#7b3f00','#111','#7b3f00'],220:['#d32f2f','#d32f2f','#7b3f00'],330:['#f57c00','#f57c00','#7b3f00'],1000:['#7b3f00','#111','#d32f2f'],10000:['#7b3f00','#111','#f57c00']};
-const BANDNM={100:'hnedá, čierna, hnedá',220:'červená, červená, hnedá',330:'oranžová, oranžová, hnedá',1000:'hnedá, čierna, červená',10000:'hnedá, čierna, oranžová'};
+const TNAME={cap:'kondenzátor 100n',led:'LED',btn:'tlačidlo',pot:'potenciometer',dht:'DHT11',oled:'OLED displej',probe:'osciloskop (sonda)',res:'rezistor'};
+const RVALS=[100,220,330,1000,4700,10000];
+const CVALS=[['104','100n'],['103','10n'],['102','1n'],['223','22n']];
+const ctxt=v=>(CVALS.find(x=>x[0]===v)||['104','100n'])[1]+' ('+v+')';
+const rtxt=v=>v===4700?'4k7':v>=1000?(v/1000)+' kΩ':v+' Ω';
+const BANDS={4700:['#f2c200','#8e44d9','#d32f2f'],100:['#7b3f00','#111','#7b3f00'],220:['#d32f2f','#d32f2f','#7b3f00'],330:['#f57c00','#f57c00','#7b3f00'],1000:['#7b3f00','#111','#d32f2f'],10000:['#7b3f00','#111','#f57c00']};
+const BANDNM={4700:'žltá, fialová, červená',100:'hnedá, čierna, hnedá',220:'červená, červená, hnedá',330:'oranžová, oranžová, hnedá',1000:'hnedá, čierna, červená',10000:'hnedá, čierna, oranžová'};
 
 const TASKS={
  1:{t:'Jas LED tlačidlami',sk:'Navrhnite systém pre reguláciu jasu LED s využitím tlačidiel nahor a nadol. Prekročenie hodnoty jasu LED pod 50 % indikujte blikaním pomocnej LED, pri dosiahnutí 25 % bude svietiť trvale.',
@@ -340,27 +343,27 @@ const TASKS={
     spoje:[['GPIO 16','220 Ω → A hlavnej LED','K → GND'],['GPIO 17','220 Ω → A pomocnej LED','K → GND'],['GPIO 34','stred (bežec) potenciometra','–'],['3V3','krajný vývod potenciometra','–'],['GND','druhý krajný vývod','–']]},
  3:{t:'Teplota a vlhkosť, limit 40 %RH',sk:'Navrhnite systém pre meranie teploty a relatívnej vzdušnej vlhkosti. Namerané údaje budú zobrazené na displeji a budú sa obnovovať každé 2 s. Systém upozorní na prekročenie nastavenej limitnej hodnoty relatívnej vzdušnej vlhkosti 40 %RH.',
     ru:'Измерение температуры и влажности, вывод на дисплей, обновление каждые 2 с. Предупреждение при влажности выше 40 %RH.',
-    need:{led:1,dht:1,oled:1},pins:{aux:17,dht:4},
-    spoje:[['GPIO 17','220 Ω → A výstražnej LED','K → GND'],['GPIO 4','DHT11 out','dáta'],['GPIO 22','OLED SCL','hodiny I²C'],['GPIO 21','OLED SDA','dáta I²C'],['3V3','DHT + a OLED VCC','cez + lištu'],['GND','DHT −, OLED GND, katóda LED','cez − lištu']]},
+    need:{led:1,dht:1,oled:1,cap:2},pins:{aux:17,dht:4},
+    spoje:[['GPIO 17','220 Ω → A výstražnej LED','K → GND'],['GPIO 4','DHT11 out','dáta'],['GPIO 22','OLED SCL','hodiny I²C'],['GPIO 21','OLED SDA','dáta I²C'],['3V3','DHT + a OLED VCC','cez + lištu'],['GND','DHT −, OLED GND, katóda LED','cez − lištu'],['4k7','DHT out → 3V3','pull-up (Obr. 11.1)'],['4k7 + 4k7','SDA → 3V3, SCL → 3V3','pull-up I²C (Obr. 12.6)'],['100n + 100n','DHT + ↔ −, OLED VCC ↔ GND','blokovacie C (104)']]},
  4:{t:'Teplota a vlhkosť, limit 25 °C',sk:'Navrhnite systém pre meranie teploty a relatívnej vzdušnej vlhkosti. Namerané údaje budú zobrazené na displeji a budú sa obnovovať každé 2 s. Systém upozorní na prekročenie nastavenej limitnej hodnoty teploty 25 °C.',
     ru:'То же, что úloha 3, но предупреждение при температуре выше 25 °C.',
-    need:{led:1,dht:1,oled:1},pins:{aux:17,dht:4},
-    spoje:[['GPIO 17','220 Ω → A výstražnej LED','K → GND'],['GPIO 4','DHT11 out','dáta'],['GPIO 22','OLED SCL','hodiny I²C'],['GPIO 21','OLED SDA','dáta I²C'],['3V3','DHT + a OLED VCC','cez + lištu'],['GND','DHT −, OLED GND, katóda LED','cez − lištu']]},
+    need:{led:1,dht:1,oled:1,cap:2},pins:{aux:17,dht:4},
+    spoje:[['GPIO 17','220 Ω → A výstražnej LED','K → GND'],['GPIO 4','DHT11 out','dáta'],['GPIO 22','OLED SCL','hodiny I²C'],['GPIO 21','OLED SDA','dáta I²C'],['3V3','DHT + a OLED VCC','cez + lištu'],['GND','DHT −, OLED GND, katóda LED','cez − lištu'],['4k7','DHT out → 3V3','pull-up (Obr. 11.1)'],['4k7 + 4k7','SDA → 3V3, SCL → 3V3','pull-up I²C (Obr. 12.6)'],['100n + 100n','DHT + ↔ −, OLED VCC ↔ GND','blokovacie C (104)']]},
  5:{t:'Generátor priebehov',sk:'Navrhnite systém pre generovanie priebehov. Bude možné prepínať minimálne medzi 2 druhmi priebehov pomocou tlačidla. Bude možné meniť amplitúdu priebehu s využitím potenciometra.',
     ru:'Генератор сигналов: кнопкой переключать минимум 2 вида сигнала, потенциометром менять амплитуду. Выход DAC на GPIO 25 (щуп осциллографа), сигнал рисуется на OLED.',
-    need:{btn:1,pot:1,oled:1,probe:1},pins:{up:13,pot:34,dac:25},
-    spoje:[['GPIO 13','tlačidlo','druhý vývod → GND'],['GPIO 25','sonda osciloskopu (DAC)','zem sondy → GND'],['GPIO 34','stred potenciometra','kraje → 3V3 a GND'],['GPIO 22','OLED SCL',''],['GPIO 21','OLED SDA',''],['3V3','potenciometer, OLED VCC','cez + lištu'],['GND','tlačidlo, potenciometer, OLED','cez − lištu']]},
+    need:{btn:1,pot:1,oled:1,probe:1,cap:1},pins:{up:13,pot:34,dac:25},
+    spoje:[['GPIO 13','tlačidlo','druhý vývod → GND'],['GPIO 25','sonda osciloskopu (DAC)','zem sondy → GND'],['GPIO 34','stred potenciometra','kraje → 3V3 a GND'],['GPIO 22','OLED SCL',''],['GPIO 21','OLED SDA',''],['3V3','potenciometer, OLED VCC','cez + lištu'],['GND','tlačidlo, potenciometer, OLED','cez − lištu'],['4k7 + 4k7','SDA → 3V3, SCL → 3V3','pull-up I²C (Obr. 12.6)'],['100n','OLED VCC ↔ GND','blokovací C (104)']]},
  6:{t:'Napätie a pomocná LED',sk:'Navrhnite systém pre meranie napätia s využitím potenciometra. Prekročenie hodnoty napätia nad 2 V indikuje blikaním pomocnej LED diódy, pri prekročení napätia nad 2,5 V bude svietiť trvale.',
     ru:'Измерение напряжения потенциометром. Выше 2 V — вспомогательный LED мигает, выше 2,5 V — светит постоянно.',
     need:{led:1,pot:1},pins:{aux:17,pot:34},
     spoje:[['GPIO 17','220 Ω → A pomocnej LED','K → GND'],['GPIO 34','stred potenciometra','–'],['3V3','krajný vývod potenciometra','–'],['GND','druhý krajný vývod, katóda LED','–']]},
  7:{t:'Napätie na displeji',sk:'Navrhnite systém pre meranie napätia s využitím potenciometra, namerané napätie bude zobrazené na displeji vo Voltoch. Prekročenie hodnoty napätia nad 2,5 V indikuje upozornenie na displeji.',
     ru:'Измерение напряжения потенциометром, вывод на дисплей в вольтах. Выше 2,5 V — предупреждение на дисплее.',
-    need:{pot:1,oled:1},pins:{pot:34},
-    spoje:[['GPIO 34','stred potenciometra','kraje → 3V3 a GND'],['GPIO 22','OLED SCL',''],['GPIO 21','OLED SDA',''],['3V3','potenciometer, OLED VCC','cez + lištu'],['GND','potenciometer, OLED GND','cez − lištu']]},
+    need:{pot:1,oled:1,cap:1},pins:{pot:34},
+    spoje:[['GPIO 34','stred potenciometra','kraje → 3V3 a GND'],['GPIO 22','OLED SCL',''],['GPIO 21','OLED SDA',''],['3V3','potenciometer, OLED VCC','cez + lištu'],['GND','potenciometer, OLED GND','cez − lištu'],['4k7 + 4k7','SDA → 3V3, SCL → 3V3','pull-up I²C (Obr. 12.6)'],['100n','OLED VCC ↔ GND','blokovací C (104)']]},
  8:{t:'5 pásiem v riadkoch displeja',sk:'Navrhnite systém pre meranie napätia s využitím potenciometra, namerané napätie bude zobrazené na displeji vo Voltoch. Rozsah 0,15 V – 3,15 V rozdeľte do 5 pásiem, ktoré budete zobrazovať v príslušných riadkoch displeja. Spodný riadok je najnižšia hodnota.',
     ru:'Напряжение на дисплее в вольтах. Диапазон 0,15–3,15 V делится на 5 зон по 0,6 V, каждая зона в своей строке дисплея. Нижняя строка — самое низкое значение.',
-    need:{pot:1,oled:1},pins:{pot:34},
+    need:{pot:1,oled:1,cap:1},pins:{pot:34},
     spoje:[['GPIO 34','stred potenciometra','kraje → 3V3 a GND'],['GPIO 22','OLED SCL',''],['GPIO 21','OLED SDA',''],['3V3','potenciometer, OLED VCC','cez + lištu'],['GND','potenciometer, OLED GND','cez − lištu']]}
 };
 
@@ -374,12 +377,17 @@ function REF_RAILS(t){
   const R=(r,k)=>`R:${r}:${k}`;
   const ledPair=(gp,x,rk,role)=>{const L=mk('led',x,170,0,{role});const r=mk('res',x+40,246,90,{val:220});w(pin('t',String(gp)),r.id+'.2');w(r.id+'.1',L.id+'.A');w(L.id+'.K',R('TN',rk));return L;};
   const pot=()=>{const p=mk('pot',300,620);w('P:b4',p.id+'.W');w(p.id+'.E1',R('BN',5));w(p.id+'.E2',R('BP',7));return p;};
-  const oled=()=>{const o=mk('oled',260,170);w(o.id+'.SCL','P:t2');w(o.id+'.SDA','P:t5');w(o.id+'.GND',R('TN',4));w(o.id+'.VCC',R('TP',6));return o;};
+  const oled=()=>{const o=mk('oled',260,170);w(o.id+'.SCL','P:t2');w(o.id+'.SDA','P:t5');w(o.id+'.GND',R('TN',4));w(o.id+'.VCC',R('TP',6));
+    const rs=mk('res',125,100,0,{val:4700});w(rs.id+'.2',o.id+'.SDA');w(rs.id+'.1',o.id+'.VCC');
+    const rc=mk('res',125,150,0,{val:4700});w(rc.id+'.2',o.id+'.SCL');w(rc.id+'.1',o.id+'.VCC');
+    const c=mk('cap',370,190,0,{val:'104'});w(c.id+'.1',o.id+'.VCC');w(c.id+'.2',o.id+'.GND');return o;};
   const power=(top)=>{w('P:b0',R('BP',2));w('P:b13',R('BN',15));if(top){w(R('BP',0),R('TP',0));w('P:t6',R('TN',8));}};
   if(t===1||t===2){ledPair(16,590,13,'main');ledPair(17,470,10,'aux');w('P:t6',R('TN',8));}
   if(t===1){const u=mk('btn',690,580);w('P:b14',u.id+'.1l');w(u.id+'.2r',R('BN',17));const d=mk('btn',560,580);w('P:b11',d.id+'.1l');w(d.id+'.2r',R('BN',13));w('P:b13',R('BN',15));}
   if(t===2){pot();w('P:b0',R('BP',2));w('P:b13',R('BN',15));}
-  if(t===3||t===4){ledPair(17,470,10,'aux');const d=mk('dht',700,170);w(d.id+'.out','P:t12');w(d.id+'.vcc',R('TP',16));w(d.id+'.gnd',R('TN',17));oled();power(true);}
+  if(t===3||t===4){ledPair(17,470,10,'aux');const d=mk('dht',700,170);w(d.id+'.out','P:t12');w(d.id+'.vcc',R('TP',16));w(d.id+'.gnd',R('TN',17));
+    const rd=mk('res',790,105,0,{val:4700});w(rd.id+'.1',d.id+'.out');w(rd.id+'.2',d.id+'.vcc');const cd=mk('cap',805,195,0,{val:'104'});w(cd.id+'.1',d.id+'.vcc');w(cd.id+'.2',d.id+'.gnd');
+    oled();power(true);}
   if(t===5){oled();const b=mk('btn',690,580);w('P:b14',b.id+'.1l');w(b.id+'.2r',R('BN',17));pot();const pr=mk('probe',470,610);w('P:b8',pr.id+'.p');w(pr.id+'.g',R('BN',12));power(true);}
   if(t===6){ledPair(17,470,10,'aux');w('P:t6',R('TN',8));pot();w('P:b0',R('BP',2));w('P:b13',R('BN',15));}
   if(t===7||t===8){oled();pot();power(true);}
@@ -766,7 +774,9 @@ const QUIZ=[
  ['Текст в oled.text() есть, но на экране ничего. Что забыли?',['oled.show()','oled.fill(1)','i2c.scan()','time.sleep(2)'],'fill() и text() пишут в буфер. Только show() переносит буфер на дисплей.'],
  ['Сколько строк текста помещается на OLED 128×64 шрифтом 8 px?',['8 строк по 16 символов','4 строки по 20 символов','2 строки по 16 символов','16 строк'],'64 / 8 = 8 строк, 128 / 8 = 16 символов. Строка r имеет y = r × 8.'],
  ['Почему DHT11 нельзя подключить data на GPIO 34?',['DHT передаёт и принимает по одному проводу, а 34 — только вход','34 — пин питания','34 занят OLED','DHT нужен DAC'],'Обмен двунаправленный → нужен обычный I/O пин, в návode GPIO 4.'],
- ['Что нужно голому 4-ногому DHT11 (не модулю)?',['Pull-up 10 kΩ с DATA на 3V3','Резистор 220 Ω в питании','Конденсатор вместо GND','Ничего'],'У модуля (3 вывода) pull-up уже на плате. Голому датчику нужен внешний 10 kΩ.'],
+ ['Какие детали по схеме из учебника (Obr. 11.1) ставят к DHT11?',['Pull-up 4k7 с DATA на +3V3 и конденсатор 100n между + и GND','Резистор 220 Ω в питании','Конденсатор вместо GND','Ничего'],'Zvyšovací rezistor 4k7 (4,7–10 kΩ) держит линию данных в 1, блокирующий конденсатор 100n стоит у датчика между питанием и землёй.'],
+ ['Что означает надпись 104 на керамическом конденсаторе?',['100 nF (10 × 10⁴ pF)','104 pF','10 µF','1 nF'],'Первые две цифры — значение, третья — количество нулей в pF: 10 0000 pF = 100 nF. 103 = 10 nF, 102 = 1 nF.'],
+ ['Зачем на линиях SDA и SCL резисторы 4k7 к +3V3 (Obr. 12.6)?',['Это zvyšovacie (pull-up) резисторы — без них шина I²C не работает','Чтобы ограничить ток LED','Это делитель напряжения для ADC','Они не нужны'],'Линии I²C только тянут к нулю, единицу дают pull-up резисторы 4,7–10 kΩ.'],
  ['Как часто можно читать DHT11 в задачах 3 и 4?',['Не чаще раза в 2 с','Каждые 20 ms','Каждые 200 ms','Только один раз после старта'],'Слишком частое чтение → OSError. Плюс задание прямо требует обновление каждые 2 s.'],
  ['Почему мигание делают через time.ticks_ms(), а не time.sleep()?',['sleep блокирует программу — кнопки и потенциометр не читаются','sleep не существует в MicroPython','ticks_ms точнее для PWM','Так меньше памяти'],'Пока идёт sleep, цикл стоит. С ticks_diff(teraz, posledne) ≥ 250 цикл крутится дальше.'],
  ['Зачем условие predtym == 1 and teraz == 0 для кнопки?',['Ловит момент нажатия — одно нажатие считается один раз','Убирает дребезг через резистор','Включает pull-up','Проверяет, подключена ли кнопка'],'Реагируем только на переход 1 → 0, а не на всё время, пока кнопка зажата.'],
@@ -959,6 +969,11 @@ function analyze(){
     }
     blk.ok=!bad;blk.rev=k1==='v33';
   }
+  const pullUse=new Set();
+  const pullUps=n=>resIn(n).filter(({c:r,t})=>{const on=N.net(tc(r,t==='1'?'2':'1'));return on!==n&&srcOf(on)==='v33';}).map(x=>x.c);
+  const needPull=(n,who,line,fig,ids)=>{const ps=pullUps(n);ps.forEach(r=>pullUse.add(r.id));
+    if(!ps.length){add('err',who+': нет подтягивающего резистора 4k7 на '+line,'По схеме ('+fig+') от '+line+' идёт резистор 4k7 на +3V3 (zvyšovací rezistor). Без него на линии нет логической 1 — связь с модулем не работает.',ids);return false;}
+    const r=ps[0];if(r.val<4700||r.val>10000)add('warn',who+': pull-up '+r.name+' = '+rtxt(r.val),'На '+line+' нужен 4,7–10 kΩ (по схеме 4k7: žltá, fialová, červená).',[r.id]);return true;};
   // ---- DHT ----
   for(const c of comps.filter(c=>c.type==='dht')){
     const nm=c.name,blk={type:'dht',c,ok:false,gpio:null};blocks.push(blk);let bad=false;
@@ -973,7 +988,8 @@ function analyze(){
     if(kO!=='gpio'){bad=true;add('err',nm+': out не на GPIO','Вывод данных out подключи к GPIO 4.'+(kO==='v33'||kO==='gnd'?' Сейчас он на питании.':''),[c.id]);}
     else{const gp=o.gpios[0];blk.gpio=gp;
       if(INONLY.includes(gp)){bad=true;add('err',nm+' на '+gname(gp)+' не будет работать','DHT передаёт и принимает данные по одному проводу, а GPIO 34–39 — только входы. Нужен обычный I/O пин — GPIO 4.',[c.id,GPIO2PIN[gp]]);}
-      else if(!canOut(gp))bad=true;}
+      else if(!canOut(gp))bad=true;
+      if(!bad&&!needPull(o,nm,'out (DATA)','Obr. 11.1',[c.id]))bad=true;}
     blk.ok=!bad;
   }
   // ---- OLED ----
@@ -993,6 +1009,8 @@ function analyze(){
       if(sda!==21){bad=true;add('err',nm+': SDA не на GPIO 21','SDA (данные I²C) → GPIO 21'+(sda!=null?', сейчас '+gname(sda):', сейчас не подключён')+'. Код из návodu: I2C(0, sda=Pin(21), scl=Pin(22)).',[c.id]);}
       if(scl!==22){bad=true;add('err',nm+': SCL не на GPIO 22','SCL (такт I²C) → GPIO 22'+(scl!=null?', сейчас '+gname(scl):', сейчас не подключён')+'.',[c.id]);}
     }
+    if(sda!=null&&!needPull(nD,nm,'SDA','Obr. 12.6',[c.id]))bad=true;
+    if(scl!=null&&!needPull(nC,nm,'SCL','Obr. 12.6',[c.id]))bad=true;
     blk.ok=!bad;
   }
   // ---- probe ----
@@ -1004,17 +1022,29 @@ function analyze(){
     else{blk.ok=true;if(gp===26)add('warn',nm+' на GPIO 26','Это тоже DAC — сработает, если в коде DAC(Pin(26)). В návode GPIO 25.',[c.id]);}
     if(!g.gnd)add('warn',nm+': земля щупа не на GND','Без общей земли осциллограф покажет мусор. Зажим (−) на GND.',[c.id]);
   }
+  // ---- capacitors (blokovacie 100n medzi +3V3 a GND, Obr. 11.1 / 12.6) ----
+  const capOk=[];
+  for(const c of comps.filter(c=>c.type==='cap')){
+    const a=N.net(tc(c,'1')),z=N.net(tc(c,'2')),ka=srcOf(a),kz=srcOf(z);
+    if(!hasW(tc(c,'1'))&&!hasW(tc(c,'2'))){add('warn',c.name+' не подключён','Блокирующий конденсатор 100n ставится между VCC (3V3) и GND рядом с модулем.',[c.id]);continue;}
+    if(a===z){add('warn',c.name+' закорочен','Оба вывода в одном узле — конденсатор ничего не делает.',[c.id]);continue;}
+    if((ka==='v33'&&kz==='gnd')||(ka==='gnd'&&kz==='v33')){capOk.push(c);if(c.val&&c.val!=='104')add('warn',c.name+' = '+ctxt(c.val),'По схеме нужен 100n — керамический конденсатор с маркировкой 104.',[c.id]);}
+    else add('err',c.name+' подключён неправильно','Блокирующий конденсатор ставится между VCC (3V3) и GND модуля. Сейчас: '+(ka||'никуда')+' ↔ '+(kz||'никуда')+'.',[c.id]);
+  }
+  const mods=comps.filter(c=>c.type==='oled'||c.type==='dht');
+  if(mods.length&&capOk.length<mods.length){const miss=mods.length-capOk.length;
+    add('err','Нет блокирующего конденсатора 100n'+(miss>1?' ×'+miss:''),'По схеме (Obr. 12.6'+(comps.some(c=>c.type==='dht')?', 11.1':'')+') у каждого модуля ('+mods.map(m=>m.name).join(', ')+') свой конденсатор 100n (маркировка 104) между VCC и GND, рядом с модулем. Добавь «+ Kondenzátor».',mods.map(m=>m.id));}
   // ---- resistors ----
   for(const c of comps.filter(c=>c.type==='res')){
     const a=N.net(tc(c,'1')),z=N.net(tc(c,'2'));
     if(!hasW(tc(c,'1'))&&!hasW(tc(c,'2'))){add('warn',c.name+' не подключён','Лишний резистор — убери его или поставь в цепь LED.',[c.id]);continue;}
     if(a===z)add('warn',c.name+' закорочен','Оба вывода в одном узле — резистор не работает, ток идёт мимо него.',[c.id]);
-    else if(!resUse.has(c.id)&&!blocks.some(bk=>bk.ext))add('warn',c.name+' ни к чему не относится','Резистор в návode нужен только последовательно с LED (и 10 kΩ pull-up для GPIO 34–39).',[c.id]);
+    else if(!resUse.has(c.id)&&!pullUse.has(c.id)&&!blocks.some(bk=>bk.ext))add('warn',c.name+' ни к чему не относится','По схемам резисторы нужны: 220 Ω последовательно с LED и 4k7 pull-up на +3V3 (DATA DHT11, SDA и SCL дисплея).',[c.id]);
   }
   // ---- task requirements ----
-  for(const ty of['led','btn','pot','dht','oled','probe']){
+  for(const ty of['led','btn','pot','dht','oled','probe','cap']){
     const need=T.need[ty]||0,have=comps.filter(c=>c.type===ty).length;
-    if(have<need)add('err','Не хватает: '+TNAME[ty]+(need-have>1?' ×'+(need-have):''),'В úlohe '+S.task+' нужно '+need+' × '+TNAME[ty]+'. Добавь из панели сверху.');
+    if(have<need&&ty!=='cap')add('err','Не хватает: '+TNAME[ty]+(need-have>1?' ×'+(need-have):''),'В úlohe '+S.task+' нужно '+need+' × '+TNAME[ty]+'. Добавь из панели сверху.');
     if(have>need)add('warn','Лишнее: '+TNAME[ty]+(need?' (нужно '+need+')':''),'Это не требуется в úlohe '+S.task+'. На экзамене лишние детали только путают.',comps.filter(c=>c.type===ty).slice(need).map(c=>c.id));
   }
   // ---- roles & pins vs code ----
@@ -1086,6 +1116,7 @@ function addComp(type,o={}){
   const n=bw.comps.filter(c=>c.type===type).length+1;
   const c={id:'c'+(bw.seq++),type,x:free[0],y:free[1],rot:type==='res'?90:0,...o};
   if(type==='res'&&!c.val)c.val=220;
+  if(type==='cap'&&!c.val)c.val='104';
   bw.comps.push(c);nameComps();sel={kind:'comp',id:c.id};changed();
   return c;
 }
@@ -1118,8 +1149,10 @@ function setRails(on){S.rails=on;if(!on){for(const k of Object.keys(S.boards)){c
 // ================= FAULTS =================
 const FAULTS=[
  {id:'ledRev',ok:b=>b.comps.some(c=>c.type==='led'),run:b=>{const L=pickR(b.comps.filter(c=>c.type==='led'));swapIn(b,tc(L,'A'),tc(L,'K'));}},
- {id:'noRes',ok:b=>b.comps.some(c=>c.type==='res'),run:b=>{const r=pickR(b.comps.filter(c=>c.type==='res'));const ends=b.wires.filter(w=>w.a.startsWith(r.id+'.')||w.b.startsWith(r.id+'.')).map(w=>w.a.startsWith(r.id+'.')?w.b:w.a);b.wires=b.wires.filter(w=>!w.a.startsWith(r.id+'.')&&!w.b.startsWith(r.id+'.'));b.comps=b.comps.filter(c=>c!==r);if(ends.length===2)b.wires.push({id:'wf1',a:ends[0],b:ends[1],col:'#2f6fed'});}},
- {id:'res10k',ok:b=>b.comps.some(c=>c.type==='res'),run:b=>{pickR(b.comps.filter(c=>c.type==='res')).val=10000;}},
+ {id:'noRes',ok:b=>b.comps.some(c=>c.type==='res'&&c.val===220),run:b=>{const r=pickR(b.comps.filter(c=>c.type==='res'&&c.val===220));const ends=b.wires.filter(w=>w.a.startsWith(r.id+'.')||w.b.startsWith(r.id+'.')).map(w=>w.a.startsWith(r.id+'.')?w.b:w.a);b.wires=b.wires.filter(w=>!w.a.startsWith(r.id+'.')&&!w.b.startsWith(r.id+'.'));b.comps=b.comps.filter(c=>c!==r);if(ends.length===2)b.wires.push({id:'wf1',a:ends[0],b:ends[1],col:'#2f6fed'});}},
+ {id:'res10k',ok:b=>b.comps.some(c=>c.type==='res'&&c.val===220),run:b=>{pickR(b.comps.filter(c=>c.type==='res'&&c.val===220)).val=10000;}},
+ {id:'noPull',ok:b=>b.comps.some(c=>c.type==='res'&&c.val===4700),run:b=>{const r=pickR(b.comps.filter(c=>c.type==='res'&&c.val===4700));b.wires=b.wires.filter(w=>!w.a.startsWith(r.id+'.')&&!w.b.startsWith(r.id+'.'));b.comps=b.comps.filter(c=>c!==r);}},
+ {id:'noCap',ok:b=>b.comps.some(c=>c.type==='cap'),run:b=>{const r=pickR(b.comps.filter(c=>c.type==='cap'));b.wires=b.wires.filter(w=>!w.a.startsWith(r.id+'.')&&!w.b.startsWith(r.id+'.'));b.comps=b.comps.filter(c=>c!==r);}},
  {id:'btnSide',ok:b=>b.comps.some(c=>c.type==='btn'),run:b=>{const k=pickR(b.comps.filter(c=>c.type==='btn'));for(const w of b.wires){if(w.a===tc(k,'2r'))w.a=tc(k,'1r');if(w.b===tc(k,'2r'))w.b=tc(k,'1r');}}},
  {id:'potSwap',ok:b=>b.comps.some(c=>c.type==='pot'),run:b=>{const p=b.comps.find(c=>c.type==='pot');swapIn(b,tc(p,'W'),tc(p,'E2'));}},
  {id:'potPin',ok:b=>b.comps.some(c=>c.type==='pot'),run:b=>{moveEnd(b,'P:b4','P:t8');}},
@@ -1196,6 +1229,10 @@ function compSVG(c){
     <rect x="-69" y="-47" width="138" height="74" rx="3" fill="#020406"/>
     <image id="oimg-${c.id}" x="-64" y="-42" width="128" height="64" preserveAspectRatio="none" style="image-rendering:pixelated" href="${sim.on&&sim.oledOn&&sim.oledUrl?sim.oledUrl:''}"/>
     ${L(-39,44,'GND')}${L(-13,44,'VCC')}${L(13,44,'SCL')}${L(39,44,'SDA')}`;
+  }else if(c.type==='cap'){
+    g=`<line x1="-5" y1="8" x2="-12" y2="30" stroke="#8a9399" stroke-width="3"/><line x1="5" y1="8" x2="12" y2="30" stroke="#8a9399" stroke-width="3"/>
+    <path d="M-16,-6 a16,15 0 1 1 32,0 c0,9 -6,12 -10,15 h-12 c-4,-3 -10,-6 -10,-15 z" fill="#2d7fd0" stroke="#174f8a" stroke-width="1.5"/>
+    <ellipse cx="-6" cy="-12" rx="4" ry="6" fill="#fff" opacity=".25"/>${L(0,-2,c.val||'104','tlab')}`;
   }else if(c.type==='probe'){
     let grid='';for(let i=1;i<4;i++)grid+=`<line x1="${-42+i*21}" y1="-30" x2="${-42+i*21}" y2="14" stroke="#1d3a28"/>`;
     g=`<path d="M-22,48 V30 M22,48 V30" stroke="#8a9399" stroke-width="3"/>
@@ -1204,7 +1241,8 @@ function compSVG(c){
     <polyline id="scope-${c.id}" fill="none" stroke="#46e08a" stroke-width="2" points=""/>
     ${L(-22,28,'+ sonda')}${L(26,28,'− zem')}`;
   }
-  const bb=compBox(c),right=c.type==='res',nm=c.name+(c.type==='res'&&hint?' · '+rtxt(c.val):'');
+  const bb=compBox(c),horiz=c.type==='res'&&(c.rot||0)%180===0,right=c.type==='res'||c.type==='cap',nm=c.name+(c.type==='res'&&hint?' · '+rtxt(c.val):c.type==='cap'&&hint?' · '+ctxt(c.val||'104'):'');
+  if(horiz)return`<g data-comp="${c.id}" transform="translate(${c.x} ${c.y}) rotate(${r})">${g}</g><text class="clab" pointer-events="none" text-anchor="middle" x="${c.x}" y="${bb.y-5}">${esc(nm)}</text>`;
   return`<g data-comp="${c.id}" transform="translate(${c.x} ${c.y}) rotate(${r})">${g}</g><text class="clab" pointer-events="none" text-anchor="${right?'start':'end'}" x="${right?bb.x+bb.w+6:bb.x-6}" y="${bb.y+bb.h/2+4}">${esc(nm)}</text>`;
 }
 
@@ -1267,8 +1305,8 @@ function renderSel(){
   if(pend){t=`<b>${esc(termName(pend))}</b>${S.hints&&!exam&&pend.startsWith('P:')?' — '+esc(pinDesc(PINS[pend])):isUsbT(pend)?' — теперь коснись другого USB порта':''}<br><span class="muted">Теперь коснись второго вывода.</span>`;h=`<button class="btn sm" data-a="cancel">Отмена</button>`;}
   else if(sel&&sel.kind==='comp'){const c=compById(sel.id);if(c){
     const ends=Object.keys(CT[c.type].terms).map(k=>{const id=tc(c,k),ws=B().wires.filter(w=>w.a===id||w.b===id).map(w=>termName(w.a===id?w.b:w.a));return`${esc(CT[c.type].terms[k][2].split(' — ')[0])} → ${ws.length?esc(ws.join(', ')):'<span class="muted">—</span>'}`;}).join('<br>');
-    t=`<b>${esc(c.name)}</b> ${esc(CT[c.type].nm)}${c.type==='res'?' · '+rtxt(c.val)+' ('+BANDNM[c.val]+')':''}<br><span class="small">${ends}</span>`;
-    h=(c.type==='res'?RVALS.map(v=>`<button class="btn sm" data-a="val" data-v="${v}" aria-pressed="${c.val===v}" style="${c.val===v?'border-color:var(--accent)':''}">${rtxt(v)}</button>`).join(''):'')+`<button class="btn sm" data-a="rot">Повернуть</button><button class="btn sm" data-a="del">Удалить</button>`;}}
+    t=`<b>${esc(c.name)}</b> ${esc(CT[c.type].nm)}${c.type==='res'?' · '+rtxt(c.val)+' ('+BANDNM[c.val]+')':''}${c.type==='cap'?' · '+ctxt(c.val||'104')+' keramický':''}<br><span class="small">${ends}</span>`;
+    h=(c.type==='res'?RVALS.map(v=>`<button class="btn sm" data-a="val" data-v="${v}" aria-pressed="${c.val===v}" style="${c.val===v?'border-color:var(--accent)':''}">${rtxt(v)}</button>`).join(''):'')+(c.type==='cap'?CVALS.map(([k,n])=>`<button class="btn sm" data-a="cval" data-v="${k}" aria-pressed="${c.val===k}" style="${c.val===k?'border-color:var(--accent)':''}">${n} (${k})</button>`).join(''):'')+`<button class="btn sm" data-a="rot">Повернуть</button><button class="btn sm" data-a="del">Удалить</button>`;}}
   else if(sel&&sel.kind==='wire'){const w=B().wires.find(x=>x.id===sel.id);if(w){t=`<b>Провод</b> ${esc(termName(w.a))} ↔ ${esc(termName(w.b))}`;h=`<button class="btn sm" data-a="delw">Удалить провод</button>`;}}
   else t=lastMsg||`<span class="muted">Коснись вывода платы${S.rails?', шины':''} или детали — так начинается провод. Деталей: ${B().comps.length}, проводов: ${B().wires.filter(w=>!w.usb).length}. USB: ${hasUsb()?'подключён':'<b>не подключён</b>'}.</span>`;
   m.innerHTML=t;tools.innerHTML=h;
@@ -1279,6 +1317,7 @@ $('#seltools').addEventListener('click',e=>{const b=e.target.closest('button');i
   if(a==='delw'&&sel)delWire(sel.id);
   if(a==='rot'&&sel){const c=compById(sel.id);pushHist();c.rot=((c.rot||0)+90)%360;changed();}
   if(a==='val'&&sel){const c=compById(sel.id);pushHist();c.val=+b.dataset.v;changed();}
+  if(a==='cval'&&sel){const c=compById(sel.id);pushHist();c.val=b.dataset.v;changed();}
 });
 
 // ================= POINTER =================
@@ -1399,7 +1438,8 @@ function nv(n,depth=0){
   return null;
 }
 function potV(c,depth=1){const e1=nv(sim.N.net(tc(c,'E1')),depth),e2=nv(sim.N.net(tc(c,'E2')),depth),p=sim.pot[c.id]??.5;if(e1==null&&e2==null)return null;if(e1==null)return e2;if(e2==null)return e1;return e1+(e2-e1)*p;}
-function oledWired(){return B().comps.some(c=>{if(c.type!=='oled')return false;const v=srcOf(sim.N.net(tc(c,'VCC'))),g=srcOf(sim.N.net(tc(c,'GND')));return(v==='v33'||v==='v5')&&g==='gnd'&&sim.N.net(tc(c,'SDA')).gpios.includes(21)&&sim.N.net(tc(c,'SCL')).gpios.includes(22);});}
+function hasPull(n){return resIn(n).some(({c,t})=>srcOf(sim.N.net(tc(c,t==='1'?'2':'1')))==='v33');}
+function oledWired(){return B().comps.some(c=>{if(c.type!=='oled')return false;if(!hasPull(sim.N.net(tc(c,'SDA')))||!hasPull(sim.N.net(tc(c,'SCL'))))return false;const v=srcOf(sim.N.net(tc(c,'VCC'))),g=srcOf(sim.N.net(tc(c,'GND')));return(v==='v33'||v==='v5')&&g==='gnd'&&sim.N.net(tc(c,'SDA')).gpios.includes(21)&&sim.N.net(tc(c,'SCL')).gpios.includes(22);});}
 const HW={
   net:g=>sim.N.net(GPIO2PIN[g]),
   din(g,pull){const n=this.net(g);if(n.gnd)return 0;if(n.v33||n.v5)return 1;
@@ -1413,7 +1453,7 @@ const HW={
   dout(g,v){sim.out.set(g,v?1:0);},
   dget(g){return(sim.out.get(g)||0)>=.5?1:0;},
   dac(g,v){if(!DACP.includes(g))throw py('ValueError','invalid Pin for DAC');if(v<0||v>255)throw py('ValueError','value out of range');sim.dac.set(g,v);},
-  dht(g){const ok=B().comps.some(c=>c.type==='dht'&&sim.N.net(tc(c,'out')).gpios.includes(g)&&srcOf(sim.N.net(tc(c,'vcc')))==='v33'&&srcOf(sim.N.net(tc(c,'gnd')))==='gnd');if(!ok)throw py('OSError','[Errno 116] ETIMEDOUT');return{t:sim.dht.t,h:sim.dht.h};},
+  dht(g){const ok=B().comps.some(c=>c.type==='dht'&&sim.N.net(tc(c,'out')).gpios.includes(g)&&hasPull(sim.N.net(tc(c,'out')))&&srcOf(sim.N.net(tc(c,'vcc')))==='v33'&&srcOf(sim.N.net(tc(c,'gnd')))==='gnd');if(!ok)throw py('OSError','[Errno 116] ETIMEDOUT');return{t:sim.dht.t,h:sim.dht.h};},
   oledInit(){if(!oledWired())throw py('OSError','[Errno 19] ENODEV',['  File "ssd1306.py", line 119, in __init__']);sim.oledOn=true;return sim.oled;},
   print:t=>log(t)
 };
@@ -1467,7 +1507,7 @@ function sampleProbe(){for(const c of B().comps)if(c.type==='probe'){const n=sim
 function crash(e){
   sim.crashed=true;
   if(e&&e.py){log('Traceback (most recent call last):','e');log('  File "main.py", line '+(e.type==='OSError'?12:9)+', in <module>','e');(e.tb||[]).forEach(l=>log(l,'e'));log(e.type+': '+e.msg,'e');
-    const why={'[Errno 19] ENODEV':'Дисплей не отвечает: проверь SDA → 21, SCL → 22, VCC → 3V3, GND.','invalid Pin for ADC':'Этот пин не умеет АЦП. Потенциометр → GPIO 34.','invalid Pin for DAC':'DAC только на GPIO 25/26.'}[e.msg];
+    const why={'[Errno 19] ENODEV':'Дисплей не отвечает: проверь SDA → 21, SCL → 22, VCC → 3V3, GND и pull-up 4k7 na SDA a SCL.','invalid Pin for ADC':'Этот пин не умеет АЦП. Потенциометр → GPIO 34.','invalid Pin for DAC':'DAC только на GPIO 25/26.'}[e.msg];
     if(why)log('→ '+why,'s');}
   else{log(String(e&&e.stack||e),'e');}
   log('Program sa zastavil. Oprav zapojenie a spusti znova.','e');
@@ -1627,21 +1667,26 @@ function DAC(ox,oy,gp,desc){const f=flag(ox,oy,gp,'r'),cx=ox+150;
   return f.svg+tx(ox,oy-13,desc,'font-size="10.5"')+ln([f.tip,oy],[cx,oy],[cx,oy+26])+tx(ox+96,oy-5,'Vout','font-size="10.5"')
    +`<circle cx="${cx}" cy="${oy+40}" r="14" ${ST}/><path d="M${cx-9},${oy+40} q4.5,-10 9,0 t9,0" ${ST}/>`+ln([cx,oy+54],[cx,oy+80])+gnd(cx,oy+80)
    +tx(cx+20,oy+37,'OSC1')+tx(cx+58,oy+37,'osciloskop')+tx(cx+20,oy+51,'sonda +  hore, zem dole','font-size="9.5"');}
-function DHT(bx,by,gp){const p1=by+18,p2=by+42,p3=by+66,f=flag(bx+150,p1,gp,'l');
+function DHT(bx,by,gp,rN,cN){const p1=by+18,p2=by+42,p3=by+66,jx=bx+104,cx=bx+130,rx=bx+172,bus=by-34,f=flag(bx+198,p1,gp,'l');
   return tx(bx,by-6,'SEN1','font-size="10"')+`<rect x="${bx}" y="${by}" width="76" height="84" ${ST}/>`+tx(bx,by+98,'DHT11 modul','font-size="10"')
    +tx(bx+5,p1+4,'out (DATA)','font-size="10"')+tx(bx+5,p2+4,'+ (VCC)','font-size="10"')+tx(bx+5,p3+4,'− (GND)','font-size="10"')
    +tx(bx+84,p1-3,'1','font-size="9"')+tx(bx+84,p2-3,'2','font-size="9"')+tx(bx+84,p3-3,'3','font-size="9"')
-   +ln([bx+76,p1],[f.tip,p1])+f.svg+ln([bx+76,p2],[bx+132,p2])+pwrH(bx+132,p2,'r')+ln([bx+76,p3],[bx+104,p3],[bx+104,p3+40])+gnd(bx+104,p3+40);}
-function OLED(fx,by,scl,sda){const ySda=by+55,ySci=by+76,fS=flag(fx,ySda,sda,'r'),fC=flag(fx,ySci,scl,'r'),bx=fx+150,top=by+124,
-    xs={GND:bx+16,VCC:bx+38,SCL:bx+60,SDA:bx+82};
+   +ln([bx+76,p1],[f.tip,p1])+f.svg+dot(rx,p1)
+   +ln([bx+76,p2],[cx,p2],[cx,p3+12])+dot(jx,p2)+capV(cx,p3+12,cN,'100n')+ln([cx,p3+45],[cx,p3+58])+gnd(cx,p3+58)
+   +ln([jx,p2],[jx,bus],[rx+28,bus])+pwrH(rx+28,bus,'r')+dot(rx,bus)+resV(rx,bus,p1-bus,rN,'4k7')
+   +ln([bx+76,p3],[bx+92,p3],[bx+92,p3+58])+gnd(bx+92,p3+58);}
+function OLED(fx,by,scl,sda,rSda,rScl,cN){const ySda=by+55,ySci=by+76,fS=flag(fx,ySda,sda,'r'),fC=flag(fx,ySci,scl,'r'),r1=fx+106,r2=fx+150,bx=fx+186,top=by+124,
+    xs={GND:bx+16,VCC:bx+38,SCL:bx+60,SDA:bx+82},cx=bx+140;
   let chk='';for(let i=0;i<8;i++)for(let j=0;j<4;j++)if((i+j)%2===0)chk+=`<rect x="${bx+18+i*10}" y="${top+12+j*10}" width="10" height="10" fill="#e6edf3"/>`;
-  return pwrH(fx+82,by,'l')+ln([fx+82,by],[xs.VCC,by],[xs.VCC,top])
+  return pwrH(fx+82,by,'l')+ln([fx+82,by],[xs.VCC,by])+dot(r1,by)+dot(r2,by)
+   +resV(r1,by,ySda-by,rSda,'4k7')+dot(r1,ySda)+resV(r2,by,ySci-by,rScl,'4k7')+dot(r2,ySci)
    +fS.svg+fC.svg+tx(fx,ySda-12,'I²C dáta','font-size="10"')+tx(fx,ySci+19,'I²C hodiny','font-size="10"')
    +ln([fS.tip,ySda],[xs.SDA,ySda],[xs.SDA,top])+ln([fC.tip,ySci],[xs.SCL,ySci],[xs.SCL,top])
+   +ln([xs.VCC,by],[xs.VCC,top])+dot(xs.VCC,by+28)+ln([xs.VCC,by+28],[cx,by+28],[cx,top+18])+capV(cx,top+18,cN,'100n')+ln([cx,top+51],[cx,top+88])+gnd(cx,top+88)
    +ln([xs.GND,top],[xs.GND,top-20],[bx-12,top-20],[bx-12,top+88])+gnd(bx-12,top+88)
    +Object.entries(xs).map(([n,x])=>vt(x-4,top-30,n,'font-size="9.5"')).join('')
    +`<rect x="${bx}" y="${top}" width="116" height="62" ${ST}/>`+`<rect x="${bx+14}" y="${top+8}" width="88" height="46" ${ST}/>`+chk
-   +tx(bx,top+76,'OLED SSD1306 128×64 (modul)','font-size="10"');}
+   +tx(bx,top+76,'OLED SSD1306 128×64','font-size="10"');}
 function note(x,y,lines){return tx(x,y,'Poznámka:')+lines.map((l,i)=>tx(x,y+14*(i+1),'- '+l)).join('');}
 function frame(H){let s=`<rect width="${W}" height="${H}" fill="#10161c"/><rect x="6" y="6" width="${W-12}" height="${H-12}" ${ST}/><rect x="22" y="22" width="${W-44}" height="${H-44}" ${ST}/>`;
   for(let i=0;i<8;i++){const x=22+(W-44)*(i+.5)/8;s+=tx(x,18,String(i+1),'text-anchor="middle" font-size="12"')+tx(x,H-9,String(i+1),'text-anchor="middle" font-size="12"');if(i)s+=ln([22+(W-44)*i/8,6],[22+(W-44)*i/8,22])+ln([22+(W-44)*i/8,H-22],[22+(W-44)*i/8,H-6]);}
@@ -1661,8 +1706,8 @@ const T=[
  {n:4,t:'Teplota a vlhkosť, limit 25 °C',sk:'Rovnaké zapojenie ako úloha 3, upozornenie pri teplote nad 25 °C.',ru:'Та же схема, что в úlohe 3, предупреждение при температуре выше 25 °C.',H:440,lab:'výstražná LED (T > 25 °C)'},
  {n:5,t:'Generátor priebehov',sk:'Prepínanie aspoň 2 priebehov tlačidlom, amplitúda potenciometrom.',ru:'Кнопка переключает форму сигнала, потенциометр меняет амплитуду, выход DAC смотрим осциллографом.',H:500,
   draw:()=>BTN(46,200,'GPIO 13','tlačidlo (priebeh)',1)+POT(330,146,'GPIO 34','potenciometer – amplitúda',1)+DAC(46,360,'GPIO 25','výstup DAC')
-   +OLED(500,170,'GPIO 22','GPIO 21')+note(500,44,['S1: vývod 1.l na GPIO 13, 2.r na GND, pull-up interný','DAC je len na GPIO 25 a 26 (Vout 0 – 3,3 V)','displej: SCL → GPIO 22, SDA → GPIO 21',USB]),
-  conn:[['GPIO 13','S1 (vývod 1.l)'],['GPIO 34','bežec P1'],['GPIO 25','sonda OSC1'],['GPIO 22','SCL displeja'],['GPIO 21','SDA displeja'],['3V3','kraj P1, VCC displeja'],['GND','S1 (2.r), druhý kraj P1, zem OSC1, GND displeja']]},
+   +OLED(500,170,'GPIO 22','GPIO 21','R1','R2','C1')+note(500,40,['S1: vývod 1.l na GPIO 13, 2.r na GND, pull-up interný','R1, R2 = zvyšovacie rezistory 4k7 pre zbernicu I²C','C1 = blokovací kondenzátor 100n (104) pri displeji','DAC je len na GPIO 25 a 26 (Vout 0 – 3,3 V)',USB]),
+  conn:[['GPIO 13','S1 (vývod 1.l)'],['GPIO 34','bežec P1'],['GPIO 25','sonda OSC1'],['GPIO 22','SCL displeja'],['GPIO 21','SDA displeja'],['3V3','kraj P1, VCC displeja, R1, R2'],['GND','S1 (2.r), druhý kraj P1, zem OSC1, GND displeja'],['R1 4k7','SDA ↔ +3V3'],['R2 4k7','SCL ↔ +3V3'],['C1 100n','VCC ↔ GND displeja']]},
  {n:6,t:'Napätie a pomocná LED',sk:'Napätie z potenciometra. Nad 2 V bliká pomocná LED, nad 2,5 V svieti trvale.',ru:'Напряжение потенциометра. Выше 2 V вспомогательный LED мигает, выше 2,5 V светит постоянно.',H:320,
   draw:()=>LED(46,160,'GPIO 17','pomocná LED',1)+POT(330,134,'GPIO 34','potenciometer – meranie',1)
    +note(500,44,['R1 = 220 Ω','P1: kraje na +3V3 a GND, bežec na GPIO 34','na bežci je 0 až 3,3 V',USB]),
@@ -1671,23 +1716,23 @@ const T=[
  {n:8,t:'5 pásiem v riadkoch displeja',sk:'Rozsah 0,15–3,15 V v 5 pásmach po 0,6 V, spodný riadok = najnižšia hodnota.',ru:'Диапазон 0,15–3,15 V делится на 5 зон по 0,6 V, нижняя строка — самая низкая зона. Схема как в úlohe 7.',H:430}
 ];
 for(const t of T){
-  if(t.n===3||t.n===4){t.draw=()=>LED(46,160,'GPIO 17',t.lab,1)+DHT(220,236,'GPIO 4')+OLED(500,170,'GPIO 22','GPIO 21')
-     +note(500,44,['SEN1 = modul DHT11, piny out, +, −; pull-up je na module','displej: SCL → GPIO 22, SDA → GPIO 21','DHT11 čítaj najviac raz za 2 s',USB]);
-    t.conn=[['GPIO 17','R1 → anóda LED1'],['GPIO 4','out SEN1'],['GPIO 22','SCL displeja'],['GPIO 21','SDA displeja'],['3V3','+ SEN1, VCC displeja'],['GND','katóda LED1, − SEN1, GND displeja']];}
-  if(t.n===7||t.n===8){t.draw=()=>POT(150,156,'GPIO 34','potenciometer – meranie',1)+OLED(470,170,'GPIO 22','GPIO 21')
-     +note(500,44,['P1: kraje na +3V3 a GND, bežec na GPIO 34','displej: SCL → GPIO 22, SDA → GPIO 21',t.n===8?'displej 128×64 = 8 riadkov, 5 pásiem po 0,6 V':'pri U > 2,5 V upozornenie na displeji',USB]);
-    t.conn=[['GPIO 34','bežec P1'],['GPIO 22','SCL displeja'],['GPIO 21','SDA displeja'],['3V3','kraj P1, VCC displeja'],['GND','druhý kraj P1, GND displeja']];}
+  if(t.n===3||t.n===4){t.draw=()=>LED(46,160,'GPIO 17',t.lab,1)+DHT(220,236,'GPIO 4','R2','C1')+OLED(500,170,'GPIO 22','GPIO 21','R3','R4','C2')
+     +note(500,40,['SEN1 = modul DHT11 (out, +, −), R2 = zvyšovací rezistor 4k7','R3, R4 = zvyšovacie rezistory 4k7 pre zbernicu I²C','C1, C2 = blokovacie kondenzátory 100n (104) pri moduloch','napájacie napätie displeja max. 3,3 V',USB]);
+    t.conn=[['GPIO 17','R1 → anóda LED1'],['GPIO 4','out SEN1'],['GPIO 22','SCL displeja'],['GPIO 21','SDA displeja'],['3V3','+ SEN1, VCC displeja, R2, R3, R4'],['GND','katóda LED1, − SEN1, GND displeja, C1, C2'],['R2 4k7','out SEN1 ↔ +3V3'],['R3 4k7','SDA ↔ +3V3'],['R4 4k7','SCL ↔ +3V3'],['C1 100n','+ ↔ − SEN1'],['C2 100n','VCC ↔ GND displeja']];}
+  if(t.n===7||t.n===8){t.draw=()=>POT(150,156,'GPIO 34','potenciometer – meranie',1)+OLED(470,170,'GPIO 22','GPIO 21','R1','R2','C1')
+     +note(500,40,['P1: kraje na +3V3 a GND, bežec na GPIO 34','R1, R2 = zvyšovacie rezistory 4k7 pre zbernicu I²C','C1 = blokovací kondenzátor 100n (104) pri displeji',t.n===8?'displej 128×64 = 8 riadkov, 5 pásiem po 0,6 V':'pri U > 2,5 V upozornenie na displeji',USB]);
+    t.conn=[['GPIO 34','bežec P1'],['GPIO 22','SCL displeja'],['GPIO 21','SDA displeja'],['3V3','kraj P1, VCC displeja, R1, R2'],['GND','druhý kraj P1, GND displeja, C1'],['R1 4k7','SDA ↔ +3V3'],['R2 4k7','SCL ↔ +3V3'],['C1 100n','VCC ↔ GND displeja']];}
 }
 
 return{T,svg:t=>`<svg viewBox="0 0 ${W} ${t.H}" role="img" aria-label="Schéma zapojenia úlohy ${t.n}">${frame(t.H)}${t.draw()}</svg>`};
 })();
 function renderSchemy(){
-  const t=SCHEMY.T.find(x=>x.n===S.task),k=n=>n==='GND'?'g':n==='3V3'?'v':'p';
+  const t=SCHEMY.T.find(x=>x.n===S.task),k=n=>n==='GND'?'g':n==='3V3'?'v':/^GPIO/.test(n)?'p':'x';
   $('#schemybox').innerHTML=`<h2 style="font-size:clamp(24px,3vw,30px);margin:0 0 4px">Úloha ${t.n} · ${esc(t.t)}</h2>
   <p style="margin:0 0 2px;font-weight:600;font-size:15px">${esc(t.sk)}</p><p class="muted" style="margin:0 0 12px;font-size:15px">${esc(t.ru)}</p>
   <div class="schsheet">${SCHEMY.svg(t)}</div><p class="small muted" style="text-align:center;margin:8px 0 10px">Obr. ${t.n}: Schéma zapojenia úlohy ${t.n}</p>
   <div class="sconn">${t.conn.map(([p,w])=>`<span><span class="ctag ${k(p)}">${esc(p)}</span>${esc(w)}</span>`).join('')}</div>
-  <p class="small muted" style="margin:12px 0 0">Ako v učebnici: štítok GPIO = pin dosky, šípka +3V3 = pin 3V3, značka GND = pin GND. Na schéme je presne to, čo zapájaš: rovnaké názvy (LED1, R1, S1, P1, SEN1, OSC1) a rovnaké piny ako na doske v karte «Сборка схемы».</p>
+  <p class="small muted" style="margin:12px 0 0">Ako v učebnici: štítok GPIO = pin dosky, šípka +3V3 = pin 3V3, značka GND = pin GND. Na schéme je presne to, čo zapájaš: rovnaké názvy (LED1, R1, S1, P1, SEN1, C1, OSC1) a rovnaké piny ako v karte «Сборка схемы». Rezistory 4k7 a kondenzátory 100n (104) sú podľa učebnice (Obr. 11.1, 12.6).</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" id="schbuild">Собрать эту схему на макетке</button></div>`;
   $('#schbuild').onclick=()=>{setTab('lab');$('#solve').click();};
 }
@@ -1701,7 +1746,7 @@ function renderTasks(){
 $('#tasks').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;if(exam&&!exam.done){toast('Во время экзамена задачу менять нельзя');return;}setTask(+b.dataset.t);});
 function setTask(n){if(sim.on)simStop();S.task=n;sel=null;pend=null;lastMsg='';nameComps();lastAna=null;$('#results').hidden=true;if(S.checked[n])runCheck(false);renderTasks();renderCard();renderWS();renderSel();renderCode();if(S.tab==='schemy')renderSchemy();saveSoon();}
 function renderCard(){
-  const t=TASKS[S.task],need=Object.entries(t.need).map(([k,v])=>`<span>${v} × ${TNAME[k]}</span>`).join('')+(t.need.led?`<span>${t.need.led} × rezistor 220 Ω</span>`:'');
+  const t=TASKS[S.task],pu=2*(t.need.oled||0)+(t.need.dht||0),need=Object.entries(t.need).filter(([k])=>k!=='cap').map(([k,v])=>`<span>${v} × ${TNAME[k]}</span>`).join('')+(t.need.led?`<span>${t.need.led} × rezistor 220 Ω</span>`:'')+(pu?`<span>${pu} × rezistor 4k7 (pull-up)</span>`:'')+(t.need.cap?`<span>${t.need.cap} × kondenzátor 100n (104)</span>`:'');
   const hint=S.hints&&!exam;
   const fb=S.fault&&S.fault.task===S.task?`<div class="nousb" style="margin:8px 0 4px"><b>Это учебная схема «Найди ошибку».</b> В ней специально спрятано ${S.fault.n} ${plural(S.fault.n,'ошибка','ошибки','ошибок')}, поэтому она работает неправильно. Найди и исправь их или посмотри правильную схему.<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" data-fb="check">Проверить схему</button><button class="btn sm" data-fb="solve">Показать решение</button></div></div>`:'';
   $('#taskcard').innerHTML=`<h2>Úloha ${S.task}</h2>${fb}<p class="sk">${esc(t.sk)}</p><p class="ru">${esc(t.ru)}</p>
@@ -1715,6 +1760,7 @@ const PAL=[['led','LED','<circle cx="11" cy="9" r="6" fill="#d33"/><path d="M9 1
  ['dht','DHT11','<rect x="3" y="2" width="16" height="18" rx="2" fill="#1f6fa6"/><rect x="6" y="4" width="10" height="9" fill="#7cc8ec"/>'],
  ['oled','OLED','<rect x="1" y="3" width="20" height="16" rx="2" fill="#1d3c6e"/><rect x="3" y="5" width="16" height="9" fill="#000"/><path d="M5 8h8" stroke="#d6f3ff"/>'],
  ['usb','USB kábel','<rect x="1" y="8" width="7" height="6" rx="1" fill="#3a4048"/><path d="M8 11h6" stroke="#4b555d" stroke-width="3"/><rect x="14" y="6" width="7" height="10" rx="1.5" fill="#c5ccd4" stroke="#8b939c"/>'],
+ ['cap','Kondenzátor','<path d="M5,9 a6,6 0 1 1 12,0 c0,4 -2,5 -4,6 h-4 c-2,-1 -4,-2 -4,-6z" fill="#2d7fd0"/><path d="M9 15v6M13 15v6" stroke="currentColor" stroke-width="1.5"/>'],
  ['probe','Osciloskop','<rect x="1" y="3" width="20" height="15" rx="3" fill="#3a3f47"/><path d="M3 12q3-7 5 0t5 0 5 0" stroke="#46e08a" fill="none" stroke-width="1.5"/>']];
 $('#palette').innerHTML=PAL.map(([k,n,ic])=>`<button data-add="${k}" title="Добавить: ${n}"><svg viewBox="0 0 22 22" aria-hidden="true">${ic}</svg>+ ${n}</button>`).join('');
 $('#palette').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;if(b.dataset.add==='usb'){connectUsb();bench.scrollTo({left:W*ZOOM,behavior:'smooth'});return;}const c=addComp(b.dataset.add);lastMsg=`Добавлено: <b>${esc(c.name)}</b>. Перетащи за корпус куда удобно.`;renderSel();});
@@ -1833,8 +1879,8 @@ function renderSheet(){
   <div class="card"><h3>Пины из návodu</h3>${T(['Деталь','Pin','Заметка'],[['Hlavná LED (PWM)','GPIO 16','220 Ω на анод, K → GND'],['Pomocná / výstražná LED','GPIO 17','220 Ω на анод, K → GND'],['Tlačidlo NAHOR / prepínač','GPIO 13','второй вывод (по диагонали) → GND, Pin.PULL_UP'],['Tlačidlo NADOL','GPIO 14','→ GND, Pin.PULL_UP'],['Potenciometer (bežec)','GPIO 34','края → 3V3 и GND; ADC1 = 32–39'],['DHT11 out','GPIO 4','+ → 3V3, − → GND; не 34–39'],['OLED SDA / SCL','GPIO 21 / 22','VCC → 3V3, GND → GND'],['DAC výstup','GPIO 25','DAC только 25 и 26'],['Napájanie','3V3, GND','через lišty; никогда 5 V на GPIO']])}</div>
   <div class="card"><h3>USB и Thonny (návod 1.2)</h3>${T(['Шаг','Что сделать'],[['1. USB-кабель','плата ↔ компьютер: питание 5 V (на плате → 3,3 V) и связь с Thonny'],['2. Interpreter','Spustiť → Nastaviť interpreter → MicroPython (ESP32)'],['3. Port','COM-порт платы (CP210x / CH340) или автоопределение'],['4. Run (F5)','программа запускается на плате, print() идёт в Shell'],['5. main.py','Uložiť na zariadenie ako main.py — тогда запускается сама после включения'],['Plotter','Zobraziť → Plotter рисует числа из print()']])}<p class="small muted">Ошибки: «No module named machine» — выбран Local Python 3. Плата не найдена — нет USB или не тот порт. Совет: провода переставляй при отключённом USB.</p></div>
   <div class="card"><h3>Чего избегать</h3>${T(['Пины','Почему'],[['GPIO 6–11 (CLK, D0–D3, CMD)','flash-память — нельзя'],['TX, RX (1, 3)','связь с Thonny по USB'],['0, 2, 5, 12, 15','strapping: влияют на старт'],['34–39, VP, VN','только вход, без pull-up: на LED не работают'],['ADC2 (4, 12–15, 25–27)','как аналоговый вход не работают с WiFi'],['EN','reset платы']])}<p class="small muted">Быстрое правило: LED и кнопки — 13, 14, 16–19, 23, 26, 27. Аналог — 32–35. Дисплей всегда 21 и 22.</p></div>
-  <div class="card"><h3>Резисторы</h3>${T(['Деталь','Резистор','Почему'],[['LED красный/жёлтый/зелёный','220 Ω в серию','(3,3 − 2,0) / 0,006 ≈ 217 Ω'],['LED синий/белый','100 Ω','на резисторе остаётся только 0,3 V'],['Кнопка + PULL_UP','не нужен','внутренний pull-up ≈ 45 kΩ'],['Кнопка на 34–39','10 kΩ на 3V3','нет внутреннего pull-up'],['Potenciometer','не нужен','сам резистор, ток 0,33 mA'],['DHT11 модуль (3 pin)','не нужен','pull-up на модуле'],['DHT11 голый (4 pin)','10 kΩ DATA → 3V3','линии данных нужен pull-up'],['OLED модуль','не нужен','pull-up I²C на модуле']])}
-  <p class="small"><b>Цвета:</b> 220 Ω = ${BANDNM[220]} · 100 Ω = ${BANDNM[100]} · 330 Ω = ${BANDNM[330]} · 1 kΩ = ${BANDNM[1000]} · 10 kΩ = ${BANDNM[10000]}</p></div>
+  <div class="card"><h3>Резисторы</h3>${T(['Деталь','Резистор','Почему'],[['LED красный/жёлтый/зелёный','220 Ω в серию','(3,3 − 2,0) / 0,006 ≈ 217 Ω'],['LED синий/белый','100 Ω','на резисторе остаётся только 0,3 V'],['Кнопка + PULL_UP','не нужен','внутренний pull-up ≈ 45 kΩ'],['Кнопка на 34–39','10 kΩ на 3V3','нет внутреннего pull-up'],['Potenciometer','не нужен','сам резистор, ток 0,33 mA'],['DHT11 (Obr. 11.1)','4k7 DATA → 3V3 + C 100n','pull-up данных и блокирующий конденсатор'],['OLED (Obr. 12.6)','2 × 4k7 SDA, SCL → 3V3 + C 100n','pull-up шины I²C, C у дисплея'],['Конденсатор 100n','маркировка 104','керамический, между VCC и GND, полярности нет']])}
+  <p class="small"><b>Цвета:</b> 220 Ω = ${BANDNM[220]} · 4k7 = ${BANDNM[4700]} · 100 Ω = ${BANDNM[100]} · 330 Ω = ${BANDNM[330]} · 1 kΩ = ${BANDNM[1000]} · 10 kΩ = ${BANDNM[10000]}</p></div>
   <div class="card"><h3>Частые ошибки</h3>${T(['Симптом','Причина → решение'],[['LED не светит','перевёрнут или нет GND → длинная ножка к GPIO, проверь провод на GND'],['Кнопка срабатывает сама','нет PULL_UP или сигнал и GND на одной паре ножек → по диагонали'],['Один клик = несколько шагов','нет проверки перехода 1 → 0 / дребезг → predtym, 20–200 ms'],['ImportError: ssd1306','нет файла ssd1306.py → добавь библиотеку'],['OSError: ENODEV','SDA/SCL перепутаны или дисплей без питания → 21, 22, 3V3'],['OSError у DHT','чтение чаще раза в 2 s или не тот пин → GPIO 4, sleep(2)'],['Потенциометр всегда 0 или max','бегунок не на GPIO или нет 3V3 → средний на 34, края на 3V3/GND'],['Мигает, но кнопки не работают','time.sleep() блокирует → ticks_ms'],['Экран не меняется','нет oled.show()']])}</div>
   <div class="card"><h3>MicroPython: самое нужное</h3><div class="code" style="font-size:13px">${[
    'from machine import Pin, PWM, ADC, DAC, I2C','led = PWM(Pin(16), freq=1000)','led.duty_u16(32768)          # 0–65535, 50 %','p = Pin(17, Pin.OUT); p.value(1)','btn = Pin(13, Pin.IN, Pin.PULL_UP)   # stlačené = 0','pot = ADC(Pin(34)); pot.atten(ADC.ATTN_11DB)','pot.read_u16()               # 0–65535','u = pot.read_u16() * 3.3 / 65535','dac = DAC(Pin(25)); dac.write(128)   # 0–255','i2c = I2C(0, sda=Pin(21), scl=Pin(22))','oled = ssd1306.SSD1306_I2C(128, 64, i2c)','oled.fill(0); oled.text("Ahoj", 0, 0); oled.show()','senzor = dht.DHT11(Pin(4)); senzor.measure()','t = senzor.temperature(); h = senzor.humidity()','if time.ticks_diff(time.ticks_ms(), posledne) >= 250:'].map((l,i)=>`<div class="ln"><span class="n">${i+1}</span><span>${hl(l)}</span></div>`).join('')}</div></div>

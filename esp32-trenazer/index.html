@@ -376,7 +376,7 @@ function REF_RAILS(t){
   const pin=(row,label)=>Object.values(PINS).find(p=>p.row===row&&p.label===label).id;
   const R=(r,k)=>`R:${r}:${k}`;
   const ledPair=(gp,x,rk,role)=>{const L=mk('led',x,170,0,{role});const r=mk('res',x+40,246,90,{val:220});w(pin('t',String(gp)),r.id+'.2');w(r.id+'.1',L.id+'.A');w(L.id+'.K',R('TN',rk));return L;};
-  const pot=()=>{const p=mk('pot',300,620);w('P:b4',p.id+'.W');w(p.id+'.E1',R('BN',5));w(p.id+'.E2',R('BP',7));return p;};
+  const pot=(x=300,y=620,top=false)=>{const p=mk('pot',x,y);w('P:b4',p.id+'.W');w(p.id+'.E1',R(top?'TN':'BN',top?12:5));w(p.id+'.E2',R(top?'TP':'BP',top?13:7));return p;};
   const oled=()=>{const o=mk('oled',260,170);w(o.id+'.SCL','P:t2');w(o.id+'.SDA','P:t5');w(o.id+'.GND',R('TN',4));w(o.id+'.VCC',R('TP',6));
     const rs=mk('res',125,100,0,{val:4700});w(rs.id+'.2',o.id+'.SDA');w(rs.id+'.1',o.id+'.VCC');
     const rc=mk('res',125,150,0,{val:4700});w(rc.id+'.2',o.id+'.SCL');w(rc.id+'.1',o.id+'.VCC');
@@ -390,7 +390,7 @@ function REF_RAILS(t){
     oled();power(true);}
   if(t===5){oled();const b=mk('btn',690,580);w('P:b14',b.id+'.1l');w(b.id+'.2r',R('BN',17));pot();const pr=mk('probe',470,610);w('P:b8',pr.id+'.p');w(pr.id+'.g',R('BN',12));power(true);}
   if(t===6){ledPair(17,470,10,'aux');w('P:t6',R('TN',8));pot();w('P:b0',R('BP',2));w('P:b13',R('BN',15));}
-  if(t===7||t===8){oled();pot();power(true);}
+  if(t===7||t===8){oled();pot(540,160,true);power(true);}
   wires.push({id:'w'+(wires.length+1),a:'U:board',b:'U:pc',usb:true});
   return {comps,wires,seq:n};
 }
@@ -1719,7 +1719,7 @@ for(const t of T){
   if(t.n===3||t.n===4){t.draw=()=>LED(46,160,'GPIO 17',t.lab,1)+DHT(220,236,'GPIO 4','R2','C1')+OLED(500,170,'GPIO 22','GPIO 21','R3','R4','C2')
      +note(500,40,['SEN1 = modul DHT11 (out, +, −), R2 = zvyšovací rezistor 4k7','R3, R4 = zvyšovacie rezistory 4k7 pre zbernicu I²C','C1, C2 = blokovacie kondenzátory 100n (104) pri moduloch','napájacie napätie displeja max. 3,3 V',USB]);
     t.conn=[['GPIO 17','R1 → anóda LED1'],['GPIO 4','out SEN1'],['GPIO 22','SCL displeja'],['GPIO 21','SDA displeja'],['3V3','+ SEN1, VCC displeja, R2, R3, R4'],['GND','katóda LED1, − SEN1, GND displeja, C1, C2'],['R2 4k7','out SEN1 ↔ +3V3'],['R3 4k7','SDA ↔ +3V3'],['R4 4k7','SCL ↔ +3V3'],['C1 100n','+ ↔ − SEN1'],['C2 100n','VCC ↔ GND displeja']];}
-  if(t.n===7||t.n===8){t.draw=()=>POT(150,156,'GPIO 34','potenciometer – meranie',1)+OLED(470,170,'GPIO 22','GPIO 21','R1','R2','C1')
+  if(t.n===7||t.n===8){t.draw=()=>POT(270,156,'GPIO 34','potenciometer – meranie',1)+OLED(470,170,'GPIO 22','GPIO 21','R1','R2','C1')
      +note(500,40,['P1: kraje na +3V3 a GND, bežec na GPIO 34','R1, R2 = zvyšovacie rezistory 4k7 pre zbernicu I²C','C1 = blokovací kondenzátor 100n (104) pri displeji',t.n===8?'displej 128×64 = 8 riadkov, 5 pásiem po 0,6 V':'pri U > 2,5 V upozornenie na displeji',USB]);
     t.conn=[['GPIO 34','bežec P1'],['GPIO 22','SCL displeja'],['GPIO 21','SDA displeja'],['3V3','kraj P1, VCC displeja, R1, R2'],['GND','druhý kraj P1, GND displeja, C1'],['R1 4k7','SDA ↔ +3V3'],['R2 4k7','SCL ↔ +3V3'],['C1 100n','VCC ↔ GND displeja']];}
 }
